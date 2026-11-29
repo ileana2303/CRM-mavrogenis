@@ -1060,7 +1060,7 @@ paths:
 
         Series 1000, 1003, 3000, 2003 only, newest FROMDATE first. Optional filter `prjc`. Kind from `soredir`
         (1 call, 2 meeting, 3 task, 4 email); the app recognises email by series 1003.
-        `projects` (when `trdr` is given) are **all** PRJC rows of the customer — no COMPANY / PRJCRM filter, unlike
+        `projects` (when `trdr` is given) are the customer's CRM projects (COMPANY, PRJCRM 2), as in
         `api.crm.customers/projects`; `null` without `trdr`.
       x-code: provider.tasks.pendingsByDoctor / listByUser → mappers.rowToTask
       requestBody:
