@@ -139,9 +139,8 @@ export const softOneProvider: DataProvider = {
       return (res.data ?? []).map((r) => rowToDocTimelineEntry(r, "TOTAL"));
     },
     async search(q: DoctorSearch) {
-      // S1_DOCTORS_ONLY=0 searches all customers – useful until CCCISDOCTOR is set on the doctors
+      // every customer (SODTYPE 13): no isDoctor filter – his decision 2026-11-29
       const params: Record<string, unknown> = { page: 1, pageSize: 60 };
-      if (process.env.S1_DOCTORS_ONLY !== "0") params.isDoctor = 1;
       // api.crm.customers/list filters: name (NAME LIKE), afm, mobilePhone (TRDEXTRA.VARCHAR03), phone02
       // simple search: q over all fields (owner's endpoint, 2026-11-10); the separate fields stay as a fallback
       if (q.q?.trim()) params.q = q.q.trim();
