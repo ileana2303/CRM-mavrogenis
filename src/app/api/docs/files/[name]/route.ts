@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { hasDocsAccess } from "@/server/auth/docs-access";
+import { getSession } from "@/server/auth/session";
 import { DOCS, fileName } from "../../docs-list";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +18,9 @@ function relink(text: string) {
   });
 }
 
-/** One of the listed documents, only with the docs PIN cookie. Never cached (the service worker skips /api/). */
+/** One of the listed documents, for a logged-in CRM user. Never cached (the service worker skips /api/). */
 export async function GET(_req: Request, { params }: { params: Promise<{ name: string }> }) {
-  if (!(await hasDocsAccess())) return NextResponse.json({ error: "locked" }, { status: 401 });
+  if (!(await getSession())) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   const { name } = await params;
   const doc = DOCS.find((d) => fileName(d) === name);
   if (!doc) return NextResponse.json({ error: "not found" }, { status: 404 });
