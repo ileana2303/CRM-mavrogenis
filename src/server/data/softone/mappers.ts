@@ -613,10 +613,10 @@ export function rowToTimelineEntry(r: S1TimelineRow): TimelineEntry {
  *   api.crm.projects/getTimeline {prjc}  → { unit: "crm" | "emporiko", id, soredir, sosource, trndate, code, comments?, amnt, fprms, image }
  *   api.crm.customers/getTimeline {trdr} → { OBJTYPE: "1" document | "2" action, ID, SOREDIR, SOSOURCE, TFPRMS, TRNDATE, CODE,
  *                                            COMMENTS?, AMNT, FPRMS, IMAGE, REDIR, COMPANY }
- * soredir seen: 1 call, 2 meeting, 3 task (0 on documents). Commercial rows (unit emporiko / OBJTYPE 1) = offers.
+ * SOREDIR on actions: 1 call, 2 meeting, 3 task, 4 email (0 = plain SOACTION → OTHER). Commercial rows (unit emporiko / OBJTYPE 1) = offers.
  * fprms (SoftOne's type name) is shown as is.
  */
-const KIND_BY_SOREDIR: Record<string, TimelineKind> = { "1": "CALL", "2": "MEETING", "3": "TASK" };
+const KIND_BY_SOREDIR: Record<string, TimelineKind> = { "1": "CALL", "2": "MEETING", "3": "TASK", "4": "EMAIL" };
 export function rowToDocTimelineEntry(r: S1TimelineRow, amountBasis: "NET" | "TOTAL"): TimelineEntry {
   const id = pickCol(r, "id");
   const at = s1DateTimeToIso(pickCol(r, "trndate"));
@@ -715,8 +715,8 @@ export function rowToTimelineSearchHit(r: S1TimelineSearchRow): TimelineSearchHi
  * Άφιξη/Αναχώρηση SOMEETINGs, which are records, not to-dos, and are dropped here (`arrivalSeries`).
  */
 export type S1PendingRow = Record<string, unknown>;
-/** soredir seen: 1 call, 2 meeting, 3 task. Email is recognised by its series (SOEMAIL 1003) – its soredir not seen yet. */
-const ACTION_KIND_BY_SOREDIR: Record<string, ActionKind> = { "1": "CALL", "2": "MEETING", "3": "TASK" };
+/** SOREDIR (his scripts, 2026-11-29): 1 call, 2 meeting, 3 task, 4 email. Series 1003 still marks an email too. */
+const ACTION_KIND_BY_SOREDIR: Record<string, ActionKind> = { "1": "CALL", "2": "MEETING", "3": "TASK", "4": "EMAIL" };
 export const ACTION_OBJECT: Record<ActionKind, "SOTASK" | "SOCALL" | "SOEMAIL" | "SOMEETING"> = { TASK: "SOTASK", ...NEXT_ACTION_OBJECT };
 export function rowToTask(
   r: S1PendingRow,
