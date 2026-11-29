@@ -12,7 +12,7 @@ info:
     * **Server actions** (tag per area, paths under `/_actions/…`): Next.js Server Actions behind forms and buttons.
       Next.js posts them to the page URL with an internal action id. **The `/_actions/…` path is only a label**: it
       cannot be called with curl. The request body lists the form fields (`FormData`) or, for actions called from
-      code, the function arguments as JSON. Code location: `x-file` / `x-function`.
+      code, the function arguments as JSON. Code location: `x-file`.
 
     **Auth.** Every call needs the `de_session` cookie (signed JWT set by `loginAction`, carrying the SoftOne `clientID`
     and PRSN). Without it, routes answer `401`, and pages and actions redirect to `/login`. When SoftOne says the session expired,
