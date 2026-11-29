@@ -39,7 +39,7 @@ paths:
       operationId: searchCustomers
       summary: Live customer search («Πελάτες»)
       x-file: src/app/api/customers/search/route.ts
-      x-softone: ["api.crm.customers/list {q, isDoctor:1, page:1, pageSize:60}"]
+      x-softone: ["api.crm.customers/list {q, page:1, pageSize:60}"]
       security: [{ session: [] }]
       parameters:
         - { name: q, in: query, required: true, schema: { type: string }, description: "fewer than 2 characters → empty result, no SoftOne call" }

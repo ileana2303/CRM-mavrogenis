@@ -66,7 +66,7 @@ Row (getData ✔): + `actType (CCCACTTYPE), dRank (CCCDRANK id), hospitals[{trdr
 
 | fn | params | note |
 |---|---|---|
-| `list` ✔ | `q, name, afm, email, phone01, phone02, mobilePhone, isDoctor, page, pageSize` | **please add to the row**: `firstName, lastName, address, city, zip, salesman, dRank, insDate, updDate` ✔ (done). Escape `'` in the LIKE values (`replace(/'/g,"''")`) — the CRM sends user input. |
+| `list` ✔ | `q, name, afm, email, phone01, phone02, mobilePhone, page, pageSize` (no `isDoctor`: search covers every customer, decided 2026-11-29) | **please add to the row**: `firstName, lastName, address, city, zip, salesman, dRank, insDate, updDate` ✔ (done). Escape `'` in the LIKE values (`replace(/'/g,"''")`) — the CRM sends user input. |
 | `getData` ✔ | `trdr` | **please add the same columns as `list`** (`firstName, lastName, address, city, zip, salesman, insDate, updDate`) plus `dRankCode (CCCDRANK.code)` — today getData returns fewer fields than list |
 | ~~`save`~~ | — | **Not needed.** The CRM writes doctors with standard `setData` on object `CUSTOMER`: tables `CUSTOMER` (NAME, CCCFNAME, CCCLNAME, AFM, EMAIL, ADDRESS, CITY, ZIP, CCCACTTYPE, CCCDRANK, CCCISDOCTOR=1) and `CUSEXTRA` (VARCHAR03 = mobile). Hospitals: detail `CCCTRDTRDR` `[{TRDREL, LINENUM}]` (TRDREL = hospital TRDR) with the general detail rules. `SALESMAN` = PRSN id. |
 | `projects` ✔ | `trdr, page?, pageSize?` | `{ totalCount, data: [{ prjc, code, name, isActive, prjState, prjCategory, insDate, updDate }] }` — the doctor's PRJC rows; the CRM pages until totalCount. prjState / prjCategory = ids into `api.crm/bootstrap` `prjc.{prjState, prjCategory}` `{id, code, name, isActive}`; left out when empty. Value / last offer / lines are not in the row yet. |
@@ -176,7 +176,7 @@ Offer row: `{ findoc, fincode, trdr, cccproject, cccversion, trndate, sumamnt, c
 
 Row (extended 2026-11-19): `{ soaction, soredir, series, trdr?, trdr_customer_code, trdr_customer_name, prjc?, prjc_prjc_code?,
 prjc_prjc_name?, actStatus, comments?, dueDate? (tasks), fromDate, actPrsn?, actPrsn_prsnin_name, actPrsn_prsnin_name2 }`.
-- Type from `soredir`: 1 call (SOCALL), 2 meeting (SOMEETING), 3 task (SOTASK); email by series 1003 (its soredir not seen yet). An
+- Type from `soredir`: 1 call (SOCALL), 2 meeting (SOMEETING), 3 task (SOTASK), 4 email (SOEMAIL; also by series 1003). An
   unknown soredir is an error on purpose – tell me the object and I add it.
 - Date: tasks use `dueDate` (else `fromDate`), the others `fromDate` (date + time).
 - Only the CRM series come back: SOTASK 3000, SOCALL 1000, SOEMAIL 1003, SOMEETING 2003 (his fix, 2026-11-19 – earlier the
@@ -224,7 +224,7 @@ FROMDATE 20:00) – SOACTIONS, FROMDATE and PRJC (both on project 6071) are stor
 
 `{ prjc }` → `data: [{ unit: "crm" | "emporiko", id, soredir, sosource, trndate, code, comments?, amnt, fprms, image }]`,
 newest first: the project's actions (unit crm, sosource 2021) and offers (unit emporiko, sosource 1351).
-soredir seen: 1 call, 2 meeting, 3 task (email not seen yet → shown with SoftOne's `fprms` name and a neutral icon).
+soredir: 1 call, 2 meeting, 3 task, 4 email (from his scripts, 2026-11-29); 0 = plain SOACTION → SoftOne's `fprms` name and a neutral icon.
 Opened by the «Χρονολόγιο» button next to the stage badge on the project screen (modal, loaded on open).
 
 ### 8c-search. Timeline search ✔ — `api.crm.projects/search` (2026-11-23)

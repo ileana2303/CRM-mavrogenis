@@ -24,7 +24,7 @@ All need the session cookie (otherwise `401 {error:"unauthenticated"}`). SoftOne
 
 | route | used by | calls |
 |---|---|---|
-| `GET /api/customers/search?q=` | live search on «Πελάτες» | `api.crm.customers/list {q, isDoctor:1, page:1, pageSize:60}` |
+| `GET /api/customers/search?q=` | live search on «Πελάτες» | `api.crm.customers/list {q, page:1, pageSize:60}` |
 | `GET /api/timeline/search?q1=&q2=&dateFrom=&dateTo=&page=` | timeline search on «Αναφορά Ημέρας» | `api.crm.projects/search {…, pageSize:30, withItems:false}` |
 | `GET /api/timeline/search?unit=emporiko&findoc=` | document detail of the same search | `api.crm.projects/search {findoc, unit:"emporiko", withItems:true}` |
 | `GET /api/speech/config` | dictation button | — (is `GEMINI_API_KEY` set) |
@@ -112,7 +112,7 @@ Base URL `https://mavrogenis.oncloud.gr/s1services`. Answers are gzip + `windows
 | `api.crm/hospitals` | — | hospital picker |
 | `api.crm/setMachineCategories` · `setMachineMarks` · `setMachineModels` | `name, markId?` | «+ Νέα …» |
 | `api.crm/setXtrDocBlobData` | `id, sosource, data, size, fileName, fileType` | attach a file to any record (not used by a screen yet) |
-| `api.crm.customers/list` | `q \| name \| afm \| mobilePhone, isDoctor, page, pageSize` | customer search |
+| `api.crm.customers/list` | `q \| name \| afm \| mobilePhone, page, pageSize` | customer search (every customer) |
 | `api.crm.customers/getData` | `trdr` | every customer screen (hospitals, machines, signatures, files) |
 | `api.crm.customers/setSignature` | `trdr, data, size, name` | consent signature |
 | `api.crm.customers/projects` | `trdr, page, pageSize` | project list |
