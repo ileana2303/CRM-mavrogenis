@@ -1,0 +1,1069 @@
+openapi: 3.1.0
+info:
+  title: CRM backend (Next.js) — every call the browser makes
+  version: "2026-11-29"
+  description: |
+    The iPad app talks only to our Next.js server. That server calls SoftOne, ΑΑΔΕ and Gemini
+    (see [softone.openapi.yaml](softone.openapi.yaml)). Overview and status per call: [docs/BACKEND-CALLS.md](../BACKEND-CALLS.md).
+
+    **Two kinds of call**
+
+    * **HTTP routes** (`/api/…`, tag *HTTP routes*): plain JSON endpoints, callable with curl when you have a session cookie.
+    * **Server actions** (tag per area, paths under `/_actions/…`): Next.js Server Actions behind forms and buttons.
+      Next.js posts them to the page URL with an internal action id. **The `/_actions/…` path is only a label**: it
+      cannot be called with curl. The request body lists the form fields (`FormData`) or, for actions called from
+      code, the function arguments as JSON. Code location: `x-file` / `x-function`.
+
+    **Auth.** Every call needs the `de_session` cookie (signed JWT set by `loginAction`, carrying the SoftOne `clientID`
+    and PRSN). Without it, routes answer `401`, and pages and actions redirect to `/login`. When SoftOne says the session expired,
+    the user is sent to `/login?expired=1`. `/manager/*` is MANAGER-only, `/support/*` is SUPPORT or MANAGER.
+
+    **Action results.** A write action either redirects (success) or returns `{ "error": "…" }` (SoftOne refusal or bad
+    input), and the form keeps what was typed (`ActionForm`). `x-redirect` gives the success target.
+  x-status-legend:
+    used: used by a screen and working
+    broken: reachable from a screen but fails
+    soon: behind a «Σύντομα διαθέσιμο» flag (src/lib/features.ts SOON) — waits for a SoftOne endpoint
+    remove: no screen / old project model — delete
+servers:
+  - url: /
+    description: the CRM itself (same origin)
+tags:
+  - name: HTTP routes
+  - name: Login
+  - name: Customer
+  - name: Actions
+    description: Εκκρεμότητες, next actions, calls, arrivals
+  - name: Projects & offers
+  - name: Support
+  - name: Old project model
+    description: written before projects became PRJC — no SoftOne endpoint will exist in this shape
+
+paths:
+  # ───────────────────────── HTTP routes ─────────────────────────
+  /api/customers/search:
+    get:
+      tags: [HTTP routes]
+      operationId: searchCustomers
+      summary: Live customer search («Πελάτες»)
+      x-status: used
+      x-file: src/app/api/customers/search/route.ts
+      x-softone: ["api.crm.customers/list {q, isDoctor:1, page:1, pageSize:60}"]
+      security: [{ session: [] }]
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string }, description: "fewer than 2 characters → empty result, no SoftOne call" }
+      responses:
+        "200":
+          description: Compact rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, description: trdr }
+                        name: { type: string, description: "«Επώνυμο Όνομα»" }
+                        mobile: { type: string }
+                        address: { type: string, description: "address, city" }
+                        afm: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "502": { $ref: "#/components/responses/Upstream" }
+
+  /api/timeline/search:
+    get:
+      tags: [HTTP routes]
+      operationId: searchTimeline
+      summary: Timeline search on «Αναφορά Ημέρας» — list, or one document with its lines
+      description: |
+        * **list**: `q1` and/or `q2` (at least one with 2+ characters, otherwise an empty page with no SoftOne call).
+        * **document detail**: `unit=emporiko&findoc=<id>` → `{ row }` with `items[]`.
+      x-status: used
+      x-file: src/app/api/timeline/search/route.ts
+      x-softone: ["api.crm.projects/search (list: withItems false, pageSize 30 · detail: findoc, unit emporiko, withItems true)"]
+      security: [{ session: [] }]
+      parameters:
+        - { name: q1, in: query, schema: { type: string }, description: "header fields (customer, project, seller, code, comments)" }
+        - { name: q2, in: query, schema: { type: string }, description: "item code / name — documents only" }
+        - { name: dateFrom, in: query, schema: { type: string, format: date } }
+        - { name: dateTo, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: unit, in: query, schema: { const: emporiko }, description: detail mode }
+        - { name: findoc, in: query, schema: { type: string, pattern: "^\\d+$" }, description: detail mode }
+      responses:
+        "200":
+          description: A page of hits, or `{ row }` in detail mode
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/TimelineSearchPage"
+                  - type: object
+                    properties:
+                      row: { $ref: "#/components/schemas/TimelineSearchHit" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "detail: no such document", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { $ref: "#/components/responses/Upstream" }
+
+  /api/speech/config:
+    get:
+      tags: [HTTP routes]
+      operationId: speechConfig
+      summary: Is server dictation (Gemini) available?
+      x-status: used
+      x-file: src/app/api/speech/config/route.ts
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: "`gemini: false` → the client uses the browser's own speech recognition"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gemini: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/speech/transcribe:
+    post:
+      tags: [HTTP routes]
+      operationId: speechTranscribe
+      summary: Audio → Greek text (dictation into a textarea)
+      x-status: used
+      x-file: src/app/api/speech/transcribe/route.ts
+      x-external: ["Google Gemini generateContent (GEMINI_TRANSCRIBE_MODEL, default gemini-2.5-flash), 60 s timeout"]
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio]
+              properties:
+                audio: { type: string, format: binary, description: "≤ 15 MB; type defaults to audio/webm" }
+      responses:
+        "200":
+          description: Transcript
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text: { type: string }
+        "400": { description: "missing_audio", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "413": { description: "audio_too_large", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { $ref: "#/components/responses/Upstream" }
+        "503": { description: "speech_unconfigured (no GEMINI_API_KEY)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  # ───────────────────────── Login ─────────────────────────
+  /_actions/login/loginAction:
+    post:
+      tags: [Login]
+      operationId: loginAction
+      summary: Log in with SoftOne credentials
+      x-status: used
+      x-file: src/app/(auth)/login/actions.ts
+      x-softone: ["login", "authenticate", "api.crm/me"]
+      x-redirect: "`next` (if an app path) or the role's home (/dashboard, /support/requests for SUPPORT)"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+                next: { type: string, description: "path to return to" }
+      responses:
+        "200":
+          description: "Failure state (`detail` only in development)"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { enum: [invalid, no_role, unavailable] }
+                  detail: { type: string }
+
+  /_actions/login/logoutAction:
+    post:
+      tags: [Login]
+      operationId: logoutAction
+      summary: Delete the session cookie
+      x-status: used
+      x-file: src/app/(auth)/login/actions.ts
+      x-redirect: /login
+      responses:
+        "303": { description: redirect }
+
+  # ───────────────────────── Customer ─────────────────────────
+  /_actions/customers/saveDoctorAction:
+    post:
+      tags: [Customer]
+      operationId: saveDoctorAction
+      summary: New or edited doctor (save is allowed with empty required fields)
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone:
+        - "new: setData CUSTOMER _CRM_ → api.crm.customers/getData"
+        - "edit: getData → setData CUSTOMER key _CRM_ (delta, skipped if unchanged) → getData"
+      x-redirect: "/customers/{id} — or /customers/{id}/consent when intent=consent"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                id: { type: string, description: "trdr; empty = new" }
+                intent: { enum: ["", consent] }
+                firstName: { type: string }
+                lastName: { type: string }
+                mobile: { type: string }
+                email: { type: string }
+                afm: { type: string }
+                activityType: { enum: ["", PRIVATE, PUBLIC] }
+                rank: { enum: ["", RESIDENT, CURATOR, DIRECTOR, PROFESSOR] }
+                clinicAddress: { type: string }
+                city: { type: string }
+                postalCode: { type: string }
+                hospitalId: { type: array, items: { type: string }, description: "repeated field, hospital trdr" }
+                "hospitalName_{id}": { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/lookupAfmAction:
+    post:
+      tags: [Customer]
+      operationId: lookupAfmAction
+      summary: Fill the doctor form from the ΑΑΔΕ register
+      description: "At most 30 lookups per user per 10 min (in memory) — each one counts against the company's ΑΑΔΕ limit."
+      x-status: broken
+      x-status-note: "ΑΑΔΕ rejected the codes on 2026-11-17 (HANDOFF #9)"
+      x-file: src/app/(app)/customers/afm-actions.ts
+      x-external: ["ΑΑΔΕ RgWsPublic2 rgWsPublic2AfmMethod (SOAP 1.2, 15 s timeout)"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: "called from code: lookupAfmAction(afm)"
+              properties:
+                afm: { type: string, description: "9 digits, checksum validated first" }
+      responses:
+        "200":
+          description: Register data, or a Greek error message
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      ok: { const: true }
+                      afm: { type: string }
+                      legalName: { type: string }
+                      commercialTitle: { type: [string, "null"] }
+                      firstName: { type: string, description: "natural persons only" }
+                      lastName: { type: string }
+                      taxOffice: { type: string }
+                      profession: { type: string }
+                      address: { type: string }
+                      postalCode: { type: string }
+                      city: { type: string }
+                      active: { type: boolean }
+                  - type: object
+                    properties:
+                      ok: { const: false }
+                      error: { type: string }
+
+  /_actions/customers/saveConsentAction:
+    post:
+      tags: [Customer]
+      operationId: saveConsentAction
+      summary: Consent signature
+      x-status: used
+      x-status-note: "the four channel ticks are read but sent nowhere — no SoftOne field (HANDOFF #12)"
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone: ["api.crm.customers/setSignature {trdr, data, size, name}"]
+      x-redirect: "/customers/{doctorId}?saved=consent"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [doctorId, signature]
+              properties:
+                doctorId: { type: string }
+                signerName: { type: string }
+                signature: { type: string, description: "data:image/png;base64,…" }
+                ch_email: { const: "on" }
+                ch_sms: { const: "on" }
+                ch_phone: { const: "on" }
+                ch_viber: { const: "on" }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/saveEquipmentAction:
+    post:
+      tags: [Customer]
+      operationId: saveEquipmentAction
+      summary: Installed equipment (the whole list)
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone: ["getData + bootstrap", "setData CUSTOMER key _CRM_ {CCCTRDMACHINES} (skipped if unchanged)", "getData + bootstrap"]
+      x-redirect: "/customers/{doctorId}?saved=equipment"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [doctorId, rows]
+              properties:
+                doctorId: { type: string }
+                rows:
+                  type: string
+                  description: "JSON array; rows without category, manufacturer and model are dropped"
+                  contentMediaType: application/json
+                  contentSchema:
+                    type: array
+                    items:
+                      type: object
+                      required: [category, manufacturer, model, purchaseYear, serviceContract]
+                      properties:
+                        category: { type: string }
+                        manufacturer: { type: string }
+                        model: { type: string }
+                        purchaseYear: { type: [number, "null"] }
+                        serviceContract: { type: boolean }
+                        serialNumber: { type: string }
+                        price: { type: [number, "null"], minimum: 0 }
+                        categoryId: { type: string }
+                        markId: { type: string }
+                        modelId: { type: string }
+                        lineNum: { type: number, description: "existing SoftOne line; absent = new" }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/createMachineRefAction:
+    post:
+      tags: [Customer]
+      operationId: createMachineRefAction
+      summary: «+ Νέα κατηγορία / εταιρεία / μοντέλο» in the equipment pickers
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone: ["api.crm/setMachineCategories | setMachineMarks | setMachineModels {name, markId?}", "clears the bootstrap cache"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: "called from code: createMachineRefAction(kind, name, markId?)"
+              required: [kind, name]
+              properties:
+                kind: { enum: [category, mark, model] }
+                name: { type: string }
+                markId: { type: string, description: models only }
+      responses:
+        "200":
+          description: The new entry, or the existing one with the same name
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      ref: { $ref: "#/components/schemas/MachineRef" }
+                      existing: { type: boolean }
+                  - $ref: "#/components/schemas/Error"
+
+  /_actions/customers/customerTimelineAction:
+    post:
+      tags: [Customer]
+      operationId: customerTimelineAction
+      summary: «Χρονολόγιο» on the customer hub (loaded when the modal opens)
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone: ["api.crm.customers/getTimeline {trdr}"]
+      requestBody: { $ref: "#/components/requestBodies/IdArg" }
+      responses:
+        "200": { $ref: "#/components/responses/TimelineResult" }
+
+  /_actions/customers/setOfferClosedAction:
+    post:
+      tags: [Customer]
+      operationId: setOfferClosedAction
+      summary: «Κλείστηκε» Ναι / Όχι / Μερικώς on «Προσφορές Πελάτη»
+      x-status: broken
+      x-status-note: "offers.update is not built — always returns an error (HANDOFF #8)"
+      x-file: src/app/(app)/customers/actions.ts
+      x-redirect: "/customers/{doctorId}/offers"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                doctorId: { type: string }
+                offerId: { type: string }
+                closed: { enum: ["", YES, NO, PARTIAL] }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/saveVisitAction:
+    post:
+      tags: [Customer]
+      operationId: saveVisitAction
+      summary: Καταγραφή επίσκεψης (also saveVisitThenProjectAction = the same + go to «Νέο Project»)
+      x-status: soon
+      x-status-note: "SOON.visits — visits.create has no SoftOne home yet (BACKEND-CALLS C1 #1)"
+      x-file: src/app/(app)/customers/actions.ts
+      x-redirect: "/customers/{doctorId}?saved=visit — or /customers/{doctorId}/projects/new"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                doctorId: { type: string }
+                contactMethod: { enum: [VISIT, PHONE, EMAIL] }
+                topic: { enum: [GENERAL, EQUIPMENT, PROJECT, OFFER] }
+                outcome: { enum: [NONE, CONTACT, SEND_MATERIAL, DEMO, OFFER] }
+                nextActionDate: { type: string, format: date }
+                comment: { type: string }
+                projectId: { type: string }
+                intent: { enum: ["", newProject] }
+      responses:
+        "303": { description: redirect }
+
+  # ───────────────────────── Actions ─────────────────────────
+  /_actions/customers/checkInAction:
+    post:
+      tags: [Actions]
+      operationId: checkInAction
+      summary: «Άφιξη» (or a plain departure without a report)
+      description: Arrive does nothing if an arrival is already open; depart does nothing if none is open.
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone:
+        - "api.crm.actions/getPendingArrivals {trdr, prsn}"
+        - "arrive: setData SOMEETING {SERIES 2001, TRNDATE, TRDR, ACTPRSN, FROMDATE}"
+        - "depart: setData SOMEETING key {FINALDATE, ACTSTATUS 3}"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: "called from code: checkInAction(doctorId, kind, geo)"
+              required: [doctorId, kind]
+              properties:
+                doctorId: { type: string }
+                kind: { enum: [arrive, depart] }
+                geo:
+                  type: object
+                  description: "read but not stored — SoftOne has no lat/lng field"
+                  properties:
+                    lat: { type: number }
+                    lng: { type: number }
+      responses:
+        "200":
+          description: The visit's times, or null
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: "null"
+                  - type: object
+                    properties:
+                      arrivedAt: { type: string, format: date-time }
+                      departedAt: { type: [string, "null"], format: date-time }
+
+  /_actions/customers/departWithReportAction:
+    post:
+      tags: [Actions]
+      operationId: departWithReportAction
+      summary: «Αναχώρηση» with the visit report and an optional next action
+      description: "If only the next action fails, the departure stays saved and the error says so."
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone:
+        - "api.crm.actions/getPendingArrivals {trdr, prsn}"
+        - "setData SOMEETING key {FINALDATE, ACTSTATUS 3, COMMENTS?}"
+        - "optional: setData SOCALL | SOEMAIL | SOMEETING {…, SOACTIONS: <arrival>}"
+      x-redirect: "/customers/{doctorId}?saved=visit"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - type: object
+                  required: [doctorId]
+                  properties:
+                    doctorId: { type: string }
+                    notes: { type: string, description: "→ COMMENTS" }
+                    lat: { type: string }
+                    lng: { type: string }
+                - $ref: "#/components/schemas/NextActionFields"
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/logCallAction:
+    post:
+      tags: [Actions]
+      operationId: logCallAction
+      summary: «Καταγραφή κλήσης» after tapping the customer's phone, with an optional follow-up
+      description: "If only the follow-up fails, the call stays saved (no duplicate on retry)."
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone:
+        - "setData SOCALL {SERIES 1000, TRNDATE, TRDR, ACTPRSN, FROMDATE, COMMENTS, ACTSTATUS 3}"
+        - "optional: setData SOCALL | SOEMAIL | SOMEETING {…, SOACTIONS: <the call>}"
+      x-redirect: "/customers/{doctorId}?saved=call"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - type: object
+                  required: [doctorId, at, comments]
+                  properties:
+                    doctorId: { type: string, pattern: "^\\d+$" }
+                    at: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$", description: "when the call was placed (Athens)" }
+                    comments: { type: string }
+                    trnDate: { type: string, format: date, description: "«Ημ/νία καταχώρησης», default today" }
+                - $ref: "#/components/schemas/NextActionFields"
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/addTaskAction:
+    post:
+      tags: [Actions]
+      operationId: addTaskAction
+      summary: «Νέα εκκρεμότητα»
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone: ["setData SOTASK {SERIES 3000, TRNDATE, TRDR, PRJC?, ACTPRSN, COMMENTS, DUEDATE, ACTSTATUS 1}"]
+      x-redirect: "/customers/{doctorId}/pending"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [doctorId, title, dueDate]
+              properties:
+                doctorId: { type: string }
+                title: { type: string, description: "→ COMMENTS" }
+                dueDate: { type: string, format: date }
+                projectId: { type: string }
+                ownerId: { type: string, description: "«Υπεύθυνος» PRSN; empty = logged-in" }
+                trnDate: { type: string, format: date }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/toggleTaskAction:
+    post:
+      tags: [Actions]
+      operationId: toggleTaskAction
+      summary: «✓ Ολοκλήρωση» / reopen — on the item's own object
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone: ["setData SOTASK | SOCALL | SOEMAIL | SOMEETING key {ACTSTATUS 3 | 1}"]
+      x-redirect: "`back` (app path) or /customers/{doctorId}/pending?filter=…"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string, description: soaction }
+                doctorId: { type: string }
+                itemKind: { $ref: "#/components/schemas/ActionKind" }
+                op: { enum: ["", reopen] }
+                back: { type: string }
+                filter: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/nextActionAction:
+    post:
+      tags: [Actions]
+      operationId: nextActionAction
+      summary: «→ Επόμενη ενέργεια» — create the follow-up, then close the source item
+      description: "Create first: if SoftOne refuses it, the source stays open. If only the close fails, the follow-up exists and the error says so."
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone:
+        - "setData SOCALL 1000 | SOEMAIL 1003 | SOMEETING 2003 {TRNDATE, TRDR, PRJC?, ACTPRSN, FROMDATE, COMMENTS, SOACTIONS}"
+        - "setData <source object> key {ACTSTATUS 3}"
+      x-redirect: "`back` or /customers/{doctorId}/pending"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [taskId, kind, date, time]
+              properties:
+                taskId: { type: string, description: source soaction }
+                doctorId: { type: string }
+                itemKind: { $ref: "#/components/schemas/ActionKind" }
+                kind: { enum: [CALL, EMAIL, MEETING] }
+                date: { type: string, format: date }
+                time: { type: string, pattern: "^\\d{2}:\\d{2}$" }
+                comments: { type: string }
+                projectId: { type: string }
+                ownerId: { type: string }
+                trnDate: { type: string, format: date }
+                back: { type: string }
+                filter: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/customers/taskTimelineAction:
+    post:
+      tags: [Actions]
+      operationId: taskTimelineAction
+      summary: Tap on a task title — the chain of linked actions
+      x-status: used
+      x-file: src/app/(app)/customers/actions.ts
+      x-softone: ["api.crm.actions/getTimeline {soaction}"]
+      requestBody: { $ref: "#/components/requestBodies/IdArg" }
+      responses:
+        "200": { $ref: "#/components/responses/TimelineResult" }
+
+  # ───────────────────────── Projects & offers ─────────────────────────
+  /_actions/projects/createS1ProjectAction:
+    post:
+      tags: [Projects & offers]
+      operationId: createS1ProjectAction
+      summary: «Νέο Project»
+      x-status: used
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      x-softone: ["setData PRJC _CRM_ {CODE '0*', PRJCRM 2, NAME, TRDR, PRJCATEGORY, PRJSTATE, REMARKS?, SALESMAN}"]
+      x-redirect: "/customers/{doctorId}/projects?saved=1"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [doctorId, title, categoryId, stateId]
+              properties:
+                doctorId: { type: string }
+                title: { type: string }
+                categoryId: { type: string, description: bootstrap prjc.prjCategory id }
+                stateId: { type: string, description: bootstrap prjc.prjState id }
+                notes: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/projects/setProjectStateAction:
+    post:
+      tags: [Projects & offers]
+      operationId: setProjectStateAction
+      summary: «Αλλαγή σταδίου» (no call when the stage did not change)
+      x-status: used
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      x-softone: ["setData PRJC key _CRM_ {PRJSTATE}"]
+      x-redirect: "/customers/{doctorId}/projects/{projectId}?saved=state"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [projectId, stateId]
+              properties:
+                doctorId: { type: string }
+                projectId: { type: string }
+                stateId: { type: string }
+                currentStateId: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  /_actions/projects/projectTimelineAction:
+    post:
+      tags: [Projects & offers]
+      operationId: projectTimelineAction
+      summary: «Χρονολόγιο» on the project screen
+      x-status: used
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      x-softone: ["api.crm.projects/getTimeline {prjc}"]
+      requestBody: { $ref: "#/components/requestBodies/IdArg" }
+      responses:
+        "200": { $ref: "#/components/responses/TimelineResult" }
+
+  /_actions/projects/searchProductsAction:
+    post:
+      tags: [Projects & offers]
+      operationId: searchProductsAction
+      summary: Product search for an offer line (2+ characters, 20 rows)
+      x-status: used
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      x-softone: ["api.crm.products/list {q, page 1, pageSize 20}"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: "called from code: searchProductsAction(q)"
+              properties:
+                q: { type: string }
+      responses:
+        "200":
+          description: Hits
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      total: { type: integer }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            mtrl: { type: string }
+                            code: { type: string }
+                            name: { type: string }
+                            price: { type: number }
+                  - $ref: "#/components/schemas/Error"
+
+  /_actions/projects/calculateProjectOfferAction:
+    post:
+      tags: [Projects & offers]
+      operationId: calculateProjectOfferAction
+      summary: Live offer totals — SoftOne prices / VAT, nothing saved
+      x-status: used
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      x-softone: ["calculate SALDOC _CRM_ (same data as the save)"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: "called from code: calculateProjectOfferAction({ doctorId, projectId, lines })"
+              required: [doctorId, lines]
+              properties:
+                doctorId: { type: string }
+                projectId: { type: string, description: "empty = offer without a project" }
+                lines: { type: array, items: { $ref: "#/components/schemas/OfferLineInput" } }
+      responses:
+        "200":
+          description: SoftOne's numbers per line and totals
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            price: { type: number }
+                            discountPct: { type: number }
+                            discountValue: { type: number }
+                            lineValue: { type: number }
+                            vat: { type: number }
+                            vatPct: { type: number }
+                      net: { type: number }
+                      vat: { type: number }
+                      total: { type: number }
+                  - $ref: "#/components/schemas/Error"
+
+  /_actions/projects/createProjectOfferAction:
+    post:
+      tags: [Projects & offers]
+      operationId: createProjectOfferAction
+      summary: «Νέα προσφορά» — in a project, or from the customer's offers list without one
+      description: |
+        After the offer is saved, the two follow-up writes never send the user back to the form, because a second save would duplicate the offer:
+        a failed close adds `&task=failed`, and a failed stage move adds `&stage=failed`.
+      x-status: used
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      x-softone:
+        - "setData SALDOC _CRM_ {SERIES 7015, TRDR, PRJC?, SALESMAN, COMMENTS?} + ITELINES"
+        - "if fromTask: setData <fromKind object> key {ACTSTATUS 3}"
+        - "if projectId: setData PRJC key {PRJSTATE 1030 «Προσφορά εστάλη»}"
+      x-redirect: "/customers/{doctorId}/projects/{projectId}?saved=offer — or /customers/{doctorId}/offers?saved=offer"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [doctorId, lines]
+              properties:
+                doctorId: { type: string }
+                projectId: { type: string }
+                comments: { type: string }
+                lines:
+                  type: string
+                  contentMediaType: application/json
+                  contentSchema: { type: array, minItems: 1, items: { $ref: "#/components/schemas/OfferLineInput" } }
+                fromTask: { type: string, description: "source soaction when «Προσφορά» was the next action" }
+                fromKind: { $ref: "#/components/schemas/ActionKind" }
+      responses:
+        "200": { $ref: "#/components/responses/ActionError" }
+
+  # ───────────────────────── Support ─────────────────────────
+  /_actions/support/priceOfferAction:
+    post:
+      tags: [Support]
+      operationId: priceOfferAction
+      summary: Support prices an offer request (SUPPORT / MANAGER)
+      x-status: broken
+      x-status-note: "offers.update is not built; the error is not caught, so it shows the error page. The support area is built on CRM fields that SoftOne does not have (BACKEND-CALLS C2)."
+      x-file: src/app/(app)/support/actions.ts
+      x-redirect: /support/requests?answered=1
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                offerId: { type: string }
+                supportNotes: { type: string }
+                "discount_{lineNo}": { type: string }
+                "special_{lineNo}": { type: string }
+      responses:
+        "303": { description: redirect }
+
+  # ───────────────────────── Old project model ─────────────────────────
+  /_actions/projects/followUpAction:
+    post:
+      tags: [Old project model]
+      operationId: followUpAction
+      summary: Project follow-up (screen behind SOON.projects)
+      x-status: soon
+      x-status-note: "needs a decision first (HANDOFF #6), then a rebuild on SOACTION / PRJC"
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      responses:
+        "303": { description: redirect }
+  /_actions/projects/reviseAction:
+    post:
+      tags: [Old project model]
+      operationId: reviseAction
+      summary: Offer revision (screen behind SOON.projects)
+      x-status: soon
+      x-status-note: "needs a decision first (HANDOFF #4), then a rebuild on SALDOC"
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      responses:
+        "303": { description: redirect }
+  /_actions/projects/closeProjectAction:
+    post:
+      tags: [Old project model]
+      operationId: closeProjectAction
+      summary: Close a project with per-line won / competitor (screen behind SOON.projects)
+      x-status: soon
+      x-status-note: "needs a decision first (HANDOFF #7), then a rebuild on PRJC"
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      responses:
+        "303": { description: redirect }
+  /_actions/projects/createProjectAction:
+    post:
+      tags: [Old project model]
+      operationId: createProjectAction
+      summary: Old «Νέο Project» with lines — also createProjectRequestOfferAction
+      x-status: remove
+      x-status-note: "no screen uses it (replaced by createS1ProjectAction)"
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      responses:
+        "303": { description: redirect }
+  /_actions/projects/requestOfferAction:
+    post:
+      tags: [Old project model]
+      operationId: requestOfferAction
+      summary: Old offer request to support
+      x-status: remove
+      x-status-note: no screen uses it
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      responses:
+        "303": { description: redirect }
+  /_actions/projects/markOfferSentAction:
+    post:
+      tags: [Old project model]
+      operationId: markOfferSentAction
+      summary: Old «offer sent to the doctor»
+      x-status: remove
+      x-status-note: no screen uses it
+      x-file: src/app/(app)/customers/[id]/projects/actions.ts
+      responses:
+        "303": { description: redirect }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: de_session
+      description: Signed JWT set by loginAction (carries the SoftOne clientID, PRSN and role)
+
+  requestBodies:
+    IdArg:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            description: "called from code with one id (trdr, soaction or prjc)"
+            properties:
+              id: { type: string }
+
+  responses:
+    Unauthenticated:
+      description: No or invalid session cookie
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: unauthenticated }
+    Upstream:
+      description: SoftOne / Gemini failed — its message is passed through
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ActionError:
+      description: "Refusal or bad input (Greek message); on success the action redirects instead (see x-redirect)"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TimelineResult:
+      description: Entries newest first, or the SoftOne error
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - type: object
+                properties:
+                  entries: { type: array, items: { $ref: "#/components/schemas/TimelineEntry" } }
+              - $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+
+    ActionKind:
+      enum: [TASK, CALL, EMAIL, MEETING]
+      description: "the item's object — TASK SOTASK, CALL SOCALL, EMAIL SOEMAIL, MEETING SOMEETING; empty = TASK"
+
+    NextActionFields:
+      type: object
+      description: "the optional «Επόμενη ενέργεια» block (NextActionFields); no nextKind = none"
+      properties:
+        nextKind: { enum: ["", CALL, EMAIL, MEETING] }
+        nextDate: { type: string, format: date }
+        nextTime: { type: string, pattern: "^\\d{2}:\\d{2}$" }
+        nextComments: { type: string, description: "default = the parent's notes" }
+        nextOwnerId: { type: string, description: "«Υπεύθυνος» PRSN" }
+        nextTrnDate: { type: string, format: date }
+
+    OfferLineInput:
+      type: object
+      required: [mtrl, qty, price, discountPct, discountValue, lineValue]
+      description: "one driver per line: lineValue, else discountValue, else discountPct"
+      properties:
+        mtrl: { type: string }
+        qty: { type: number, exclusiveMinimum: 0 }
+        price: { type: [number, "null"], minimum: 0, description: "null = SoftOne prices it" }
+        discountPct: { type: [number, "null"], minimum: 0, maximum: 100 }
+        discountValue: { type: [number, "null"], minimum: 0 }
+        lineValue: { type: [number, "null"], minimum: 0 }
+
+    MachineRef:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+
+    TimelineEntry:
+      type: object
+      properties:
+        id: { type: string, description: "customer / project timelines prefix doc: or act:" }
+        kind: { enum: [TASK, CALL, EMAIL, MEETING, OFFER, OTHER] }
+        label: { type: string }
+        code: { type: string }
+        status: { type: integer, description: ACTSTATUS }
+        at: { type: string, format: date-time }
+        comments: { type: string }
+        amount: { type: number }
+        amountBasis: { enum: [NET, TOTAL] }
+
+    TimelineSearchHit:
+      type: object
+      properties:
+        unit: { enum: [crm, emporiko] }
+        id: { type: string }
+        findoc: { type: string }
+        soaction: { type: string }
+        trdr: { type: string }
+        trdrCode: { type: string }
+        trdrName: { type: string }
+        prjc: { type: string }
+        prjcCode: { type: string }
+        prjcName: { type: string }
+        category: { type: string }
+        typeName: { type: string }
+        seriesName: { type: string }
+        at: { type: string, format: date-time }
+        code: { type: string }
+        prjAmount: { type: number }
+        docTotal: { type: number }
+        salesman: { type: string }
+        salesmanName: { type: string }
+        comments: { type: string }
+        remarks: { type: string }
+        actStatus: { type: integer }
+        actStatusName: { type: string }
+        actStage: { type: string }
+        fromDate: { type: string }
+        finalDate: { type: string }
+        image: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              linenum: { type: number }
+              mtrl: { type: number }
+              itemCode: { type: string }
+              itemName: { type: string }
+              itemDescription: { type: string }
+              qty: { type: number }
+              price: { type: number }
+              lineval: { type: number }
+
+    TimelineSearchPage:
+      type: object
+      properties:
+        rows: { type: array, items: { $ref: "#/components/schemas/TimelineSearchHit" } }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalCount: { type: integer }

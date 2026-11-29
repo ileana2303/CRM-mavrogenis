@@ -13,7 +13,7 @@ iPad (browser) ──► Next.js server (our backend) ──► SoftOne  mavroge
 ```
 
 The browser never talks to SoftOne. Every SoftOne call runs on our server with the user's own `clientID`, which is
-kept in the session cookie (`crm_session`, a signed JWT). An expired SoftOne session sends the user to `/login?expired=1`.
+kept in the session cookie (`de_session`, a signed JWT). An expired SoftOne session sends the user to `/login?expired=1`.
 
 **Status legend**
 

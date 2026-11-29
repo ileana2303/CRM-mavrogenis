@@ -1,0 +1,1541 @@
+openapi: 3.1.0
+info:
+  title: SoftOne (mavrogenis) — calls made by the CRM
+  version: "2026-11-29"
+  description: |
+    Every SoftOne call the CRM server makes, plus the endpoints built for it that are not used yet.
+    Overview and status per call: [docs/BACKEND-CALLS.md](../BACKEND-CALLS.md). Payload rules and history:
+    [docs/SOFTONE-API.md](../SOFTONE-API.md). Code: `src/server/data/softone/` (client.ts, provider.ts, mappers.ts).
+
+    **Two kinds of call**
+
+    * **JS endpoints** (`/JS/<script>/<fn>`), written in SoftOne by the owner. Body = `{ clientID, ...params }`.
+      Answer = `{ success, data: [rows], page?, pageSize?, totalCount? }` (lower/camelCase columns). `api.crm/bootstrap`
+      and `api.crm/dashboard` put their arrays at the top level, with no `data` wrapper.
+    * **Standard services** (`login`, `authenticate`, `getData`, `setData`, `calculate`) all go to the same URL,
+      `POST /s1services`, and are told apart by `service` in the body. `appid: 1306` must be in **every** body, or SoftOne answers
+      «Invalid AppId». In this file they are listed as `/#<service>-<OBJECT>`. The part after `#` is only a label: a
+      fragment is never sent, so «Try it out» still posts to `/s1services`.
+
+    **Common rules**
+
+    * Answers are gzip + `charset=windows-1253`; the client decodes by the declared charset. A trailing comma in hand-built
+      JSON (`{"a":1,}`) is tolerated.
+    * `{ "success": false, "error": "…" }` is an error, even with HTTP 200. An error that mentions login / credentials /
+      clientid sends the user back to `/login?expired=1`.
+    * Dates are `yyyy-mm-dd`, timestamps `yyyy-mm-dd hh:mm[:ss]` in **Europe/Athens wall-clock time, with no zone**.
+    * `isActive` on any master row means *selectable in SoftOne*, not open/closed.
+    * Header writes send only the changed fields. A detail table is always sent complete: a kept line `{LINENUM}`, a changed line
+      `{LINENUM, …changed}`, a removed line is left out, and new lines get `LINENUM` 9000000+ (hospitals) / 9000001+ (machines, items).
+  x-status-legend:
+    used: used by a screen and working
+    broken: reachable from a screen but fails
+    unused: exists in SoftOne, not called by the app yet
+servers:
+  - url: https://mavrogenis.oncloud.gr/s1services
+tags:
+  - name: Auth
+  - name: Master data
+  - name: Customers
+  - name: Projects
+  - name: Offers
+  - name: Actions
+    description: SOACTION — Εκκρεμότητες (SOTASK), calls (SOCALL), emails (SOEMAIL), meetings and arrivals (SOMEETING)
+  - name: Files
+  - name: Standard services
+    description: "`POST /s1services` with `service` in the body; the `#…` in the path is a label only"
+
+paths:
+  # ───────────────────────── standard services ─────────────────────────
+  /#login:
+    post:
+      tags: [Auth, Standard services]
+      operationId: login
+      summary: Log in with the user's own SoftOne credentials
+      x-status: used
+      x-code: S1Client.login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service, appid, username, password]
+              properties:
+                service: { const: login }
+                appid: { const: 1306 }
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Temporary clientID + the companies / persons this user may use
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  clientID: { type: string }
+                  ver: { type: string }
+                  objs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        COMPANY: { type: string }
+                        BRANCH: { type: string }
+                        MODULE: { type: string }
+                        REFID: { type: string, description: "differs per user — always taken from here" }
+                        REFIDNAME: { type: string }
+                        USERID: { type: string }
+                        COMPANYNAME: { type: string }
+
+  /#authenticate:
+    post:
+      tags: [Auth, Standard services]
+      operationId: authenticate
+      summary: Bind the clientID to company / branch / person
+      x-status: used
+      x-code: S1Client.login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service, appid, clientID, COMPANY, BRANCH, REFID]
+              properties:
+                service: { const: authenticate }
+                appid: { const: 1306 }
+                clientID: { type: string, description: from login }
+                COMPANY: { const: 1001 }
+                BRANCH: { const: 1000 }
+                REFID: { type: integer, description: "login objs[0].REFID" }
+                MODULE: { type: integer, description: "only if S1_MODULE is set (not needed today)" }
+      responses:
+        "200":
+          description: The final clientID, kept in the CRM session cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  clientID: { type: string }
+
+  /#setData-CUSTOMER:
+    post:
+      tags: [Customers, Standard services]
+      operationId: setDataCustomer
+      summary: New doctor, header delta, hospitals (CCCTRDTRDR) or machines (CCCTRDMACHINES)
+      description: |
+        * **new** (no `key`): `CUSTOMER` + `CUSEXTRA` (+ `CCCTRDTRDR` if hospitals were picked). `SALESMAN` = session PRSN.
+        * **edit** (`key` = trdr): only the changed header fields; `CUSEXTRA` only if the mobile changed; `CCCTRDTRDR`
+          only if the set of hospitals changed. Nothing changed → no call.
+        * **equipment** (`key` = trdr): only `CCCTRDMACHINES`, complete (detail rules above). Nothing changed → no call.
+      x-status: used
+      x-code: "mappers.doctorToSetData / doctorUpdateDelta / machinesToSetData"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SetDataBase"
+                - type: object
+                  properties:
+                    object: { const: CUSTOMER }
+                    form: { const: _CRM_ }
+                    data:
+                      type: object
+                      properties:
+                        CUSTOMER:
+                          type: array
+                          maxItems: 1
+                          items:
+                            type: object
+                            properties:
+                              NAME: { type: string, description: "«Επώνυμο Όνομα»" }
+                              CCCFNAME: { type: string }
+                              CCCLNAME: { type: string }
+                              AFM: { type: string }
+                              EMAIL: { type: string }
+                              ADDRESS: { type: string }
+                              CITY: { type: string }
+                              ZIP: { type: string }
+                              CCCACTTYPE: { type: [integer, "null"], enum: [1, 2, null], description: "1 Ιδιώτης, 2 Δημόσιος" }
+                              CCCDRANK: { type: [integer, "null"], enum: [1, 2, 3, 4, null], description: "1 Ειδικευόμενος … 4 Καθηγητής" }
+                              CCCISDOCTOR: { const: 1, description: new only }
+                              SALESMAN: { type: integer, description: "new only: session PRSN" }
+                        CUSEXTRA:
+                          type: array
+                          maxItems: 1
+                          items:
+                            type: object
+                            properties:
+                              VARCHAR03: { type: string, description: mobile }
+                        CCCTRDTRDR:
+                          type: array
+                          description: linked hospitals — complete table
+                          items:
+                            type: object
+                            properties:
+                              LINENUM: { type: integer, description: "existing line, or 9000000+ for a new one" }
+                              TRDREL: { type: integer, description: "the hospital's TRDR (new lines only)" }
+                        CCCTRDMACHINES:
+                          type: array
+                          description: installed equipment — complete table
+                          items:
+                            type: object
+                            properties:
+                              LINENUM: { type: integer, description: "existing line, or 9000001+ for a new one" }
+                              cccMtrCatgeory: { type: integer, description: "sic — bootstrap machine.categories id" }
+                              cccMtrMark: { type: integer, description: bootstrap machine.marks id }
+                              cccMtrModel: { type: integer, description: bootstrap machine.models id }
+                              SoYear: { type: [integer, "null"] }
+                              srvContr: { type: integer, enum: [0, 1] }
+                              SNCode: { type: string }
+                              price: { type: [number, "null"] }
+            examples:
+              new:
+                value: { service: setData, appid: 1306, clientID: "…", object: CUSTOMER, form: _CRM_, data: { CUSTOMER: [{ NAME: "Παπαδόπουλος Γιώργος", CCCFNAME: "Γιώργος", CCCLNAME: "Παπαδόπουλος", AFM: "", EMAIL: "", ADDRESS: "", CITY: "", ZIP: "", CCCACTTYPE: 1, CCCDRANK: null, CCCISDOCTOR: 1, SALESMAN: 59 }], CUSEXTRA: [{ VARCHAR03: "6900000000" }], CCCTRDTRDR: [{ TRDREL: 12345, LINENUM: 9000000 }] } }
+              hospitalsOnly:
+                value: { service: setData, appid: 1306, clientID: "…", object: CUSTOMER, form: _CRM_, key: 34583, data: { CCCTRDTRDR: [{ LINENUM: 1 }, { TRDREL: 12345, LINENUM: 9000000 }] } }
+      responses:
+        "200": { $ref: "#/components/responses/SetDataOk" }
+
+  /#getData-PRJC:
+    post:
+      tags: [Projects, Standard services]
+      operationId: getDataPrjc
+      summary: One project — header + its offers (VOPPOFFS)
+      x-status: used
+      x-code: provider.projects.detail → mappers.prjcToDetail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service, appid, clientID, object, form, key]
+              properties:
+                service: { const: getData }
+                appid: { const: 1306 }
+                clientID: { type: string }
+                object: { const: PRJC }
+                form: { const: _CRM_ }
+                key: { type: integer, description: prjc }
+      responses:
+        "200":
+          description: Lookups come as `"id|name"` (e.g. `"1001|Replacement"`)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      PRJC:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            PRJC: { type: string }
+                            CODE: { type: string }
+                            NAME: { type: string }
+                            TRDR: { type: string }
+                            PRJCATEGORY: { type: string, examples: ["1001|Replacement"] }
+                            PRJSTATE: { type: string, examples: ["1000|Ενδιαφέρον"] }
+                            SALESMAN: { type: string }
+                            SALESMAN_PRSNIN_NAME: { type: string }
+                            SALESMAN_PRSNIN_NAME2: { type: string }
+                            REMARKS: { type: string }
+                            ISACTIVE: { type: string }
+                            INSDATE: { type: string }
+                            UPDDATE: { type: string }
+                      VOPPOFFS:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            FINDOC: { type: string }
+                            FINCODE: { type: string }
+                            SERIES: { type: string }
+                            TFPRMS: { type: string }
+                            TRNDATE: { type: string }
+                            LNETAMNT: { type: string }
+                            APPRV: { type: string }
+                            ISCANCEL: { type: string }
+                            REMARKS: { type: string }
+
+  /#setData-PRJC:
+    post:
+      tags: [Projects, Standard services]
+      operationId: setDataPrjc
+      summary: New project, or stage change
+      description: |
+        * **new** (no `key`): `CODE "0*"` (plain `"*"` is refused) and **`PRJCRM: 2` right after `CODE`**. If it is sent later,
+          SoftOne silently drops `PRJCATEGORY` / `PRJSTATE`. Field order matters.
+        * **stage** (`key` = prjc): `{ PRJC: [{ PRJSTATE }] }`. Also sent with 1030 «Προσφορά εστάλη» after a new offer.
+      x-status: used
+      x-code: "mappers.projectToSetData · provider.projects.setState"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SetDataBase"
+                - type: object
+                  properties:
+                    object: { const: PRJC }
+                    form: { const: _CRM_ }
+                    data:
+                      type: object
+                      properties:
+                        PRJC:
+                          type: array
+                          maxItems: 1
+                          items:
+                            type: object
+                            properties:
+                              CODE: { const: "0*" }
+                              PRJCRM: { const: 2 }
+                              NAME: { type: string }
+                              TRDR: { type: integer }
+                              PRJCATEGORY: { type: integer, description: "bootstrap prjc.prjCategory id (1000 New Clinic, 1001 Replacement, 1002 Public Tender)" }
+                              PRJSTATE: { type: integer, description: "bootstrap prjc.prjState id (1000 … 1080)" }
+                              REMARKS: { type: string }
+                              SALESMAN: { type: integer, description: session PRSN }
+            examples:
+              new:
+                value: { service: setData, appid: 1306, clientID: "…", object: PRJC, form: _CRM_, data: { PRJC: [{ CODE: "0*", PRJCRM: 2, NAME: "OCT Replacement", TRDR: 34583, PRJCATEGORY: 1001, PRJSTATE: 1000, SALESMAN: 59 }] } }
+              stage:
+                value: { service: setData, appid: 1306, clientID: "…", object: PRJC, form: _CRM_, key: 6071, data: { PRJC: [{ PRJSTATE: 1030 }] } }
+      responses:
+        "200": { $ref: "#/components/responses/SetDataOk" }
+
+  /#calculate-SALDOC:
+    post:
+      tags: [Offers, Standard services]
+      operationId: calculateSaldoc
+      summary: Offer preview — SoftOne prices, VAT and totals; nothing is stored
+      description: Same `data` as `setData SALDOC`. Lines come back with the LINENUM that was sent.
+      x-status: used
+      x-code: provider.offers.calculateForProject → mappers.calcToOffer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service, appid, clientID, object, form, data]
+              properties:
+                service: { const: calculate }
+                appid: { const: 1306 }
+                clientID: { type: string }
+                object: { const: SALDOC }
+                form: { const: _CRM_ }
+                data: { $ref: "#/components/schemas/SaldocData" }
+      responses:
+        "200":
+          description: getData-shaped draft
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      SALDOC:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            NETAMNT: { type: string }
+                            VATAMNT: { type: string }
+                            SUMAMNT: { type: string }
+                      ITELINES:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            LINENUM: { type: string }
+                            PRICE: { type: string }
+                            DISC1PRC: { type: string }
+                            DISC1VAL: { type: string }
+                            LINEVAL: { type: string }
+                            VATAMNT: { type: string }
+                            VAT_VAT_PERCNT: { type: string }
+
+  /#setData-SALDOC:
+    post:
+      tags: [Offers, Standard services]
+      operationId: setDataSaldoc
+      summary: New offer (series 7015 «OFFCRM»), with or without a project
+      description: |
+        A line **without** `PRICE` gets SoftOne's price for the customer. Send **exactly one** of `DISC1PRC` / `DISC1VAL` / `LINEVAL`.
+        SoftOne derives the other two. SoftOne approves at once (`APPRV 1`). Known issue: an item with `CCCPRICE01 = 0`
+        gets its typed PRICE reset to 0 (HANDOFF #1).
+      x-status: used
+      x-code: mappers.projectOfferToSetData
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SetDataBase"
+                - type: object
+                  properties:
+                    object: { const: SALDOC }
+                    form: { const: _CRM_ }
+                    data: { $ref: "#/components/schemas/SaldocData" }
+            example: { service: setData, appid: 1306, clientID: "…", object: SALDOC, form: _CRM_, data: { SALDOC: [{ SERIES: 7015, TRDR: 34583, PRJC: 6071, SALESMAN: 59 }], ITELINES: [{ LINENUM: 9000001, MTRL: 33116, QTY1: 1, DISC1PRC: 10 }] } }
+      responses:
+        "200": { $ref: "#/components/responses/SetDataOk" }
+
+  /#setData-SOACTION:
+    post:
+      tags: [Actions, Standard services]
+      operationId: setDataSoaction
+      summary: Every SOACTION write — task, next action, logged call, arrival, departure, status change
+      description: |
+        `object` is the item's own object; the table is always `SOACTION`. The default form is used (no `form`). Every **new** record
+        sends `TRNDATE` right after `SERIES` («Ημ/νία καταχώρησης», default today).
+
+        | use | object | series | key | fields |
+        |---|---|---|---|---|
+        | Νέα εκκρεμότητα | SOTASK | 3000 | — | TRDR, PRJC?, ACTPRSN, COMMENTS, DUEDATE, ACTSTATUS 1 |
+        | Επόμενη ενέργεια | SOCALL / SOEMAIL / SOMEETING | 1000 / 1003 / 2003 | — | TRDR, PRJC?, ACTPRSN, FROMDATE, COMMENTS, SOACTIONS (= source item) |
+        | Καταγραφή κλήσης | SOCALL | 1000 | — | TRDR, ACTPRSN (= logged-in), FROMDATE, COMMENTS, ACTSTATUS 3 |
+        | Άφιξη | SOMEETING | 2001 | — | TRDR, ACTPRSN (= logged-in), FROMDATE |
+        | Αναχώρηση | SOMEETING | — | arrival | FINALDATE, ACTSTATUS 3, COMMENTS? |
+        | complete / reopen | the item's own | — | soaction | ACTSTATUS 3 / 1 |
+      x-status: used
+      x-code: "mappers.taskToSetData / nextActionToSetData / callLogToSetData / arrivalToSetData / departureToSetData / taskPatchToSetData"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SetDataBase"
+                - type: object
+                  properties:
+                    object: { enum: [SOTASK, SOCALL, SOEMAIL, SOMEETING] }
+                    data:
+                      type: object
+                      properties:
+                        SOACTION:
+                          type: array
+                          maxItems: 1
+                          items:
+                            type: object
+                            properties:
+                              SERIES: { type: integer, enum: [3000, 1000, 1003, 2003, 2001] }
+                              TRNDATE: { type: string, format: date }
+                              TRDR: { type: integer }
+                              PRJC: { type: integer }
+                              ACTPRSN: { type: integer, description: "«Υπεύθυνος» — default the logged-in PRSN" }
+                              COMMENTS: { type: string }
+                              DUEDATE: { type: string, format: date, description: SOTASK only }
+                              FROMDATE: { type: string, examples: ["2026-11-29 10:30"], description: "yyyy-mm-dd hh:mm, Athens" }
+                              FINALDATE: { type: string, examples: ["2026-11-29 11:15"] }
+                              ACTSTATUS: { $ref: "#/components/schemas/ActStatus" }
+                              SOACTIONS: { type: integer, description: "the source item (links the chain shown by getTimeline)" }
+            examples:
+              task:
+                value: { service: setData, appid: 1306, clientID: "…", object: SOTASK, data: { SOACTION: [{ SERIES: 3000, TRNDATE: "2026-11-29", TRDR: 34583, ACTPRSN: 59, COMMENTS: "Αποστολή τιμοκαταλόγου", DUEDATE: "2026-12-02", ACTSTATUS: 1 }] } }
+              nextAction:
+                value: { service: setData, appid: 1306, clientID: "…", object: SOCALL, data: { SOACTION: [{ SERIES: 1000, TRNDATE: "2026-11-29", TRDR: 34583, ACTPRSN: 59, FROMDATE: "2026-12-01 10:00", COMMENTS: "Follow-up", SOACTIONS: 9193 }] } }
+              arrival:
+                value: { service: setData, appid: 1306, clientID: "…", object: SOMEETING, data: { SOACTION: [{ SERIES: 2001, TRNDATE: "2026-11-29", TRDR: 34583, ACTPRSN: 59, FROMDATE: "2026-11-29 10:30" }] } }
+              departure:
+                value: { service: setData, appid: 1306, clientID: "…", object: SOMEETING, key: 9196, data: { SOACTION: [{ FINALDATE: "2026-11-29 11:15", ACTSTATUS: 3, COMMENTS: "Demo OCT" }] } }
+              complete:
+                value: { service: setData, appid: 1306, clientID: "…", object: SOTASK, key: 9193, data: { SOACTION: [{ ACTSTATUS: 3 }] } }
+      responses:
+        "200": { $ref: "#/components/responses/SetDataOk" }
+
+  # ───────────────────────── JS endpoints: api.crm ─────────────────────────
+  /JS/api.crm/me:
+    post:
+      tags: [Auth]
+      operationId: crmMe
+      summary: Role and PRSN of the logged-in user
+      x-status: used
+      x-code: auth-service.authenticateSoftOne
+      requestBody: { $ref: "#/components/requestBodies/ClientIdOnly" }
+      responses:
+        "200":
+          description: "`data` may be one row or an array of one — the app accepts both"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    oneOf:
+                      - $ref: "#/components/schemas/MeRow"
+                      - { type: array, items: { $ref: "#/components/schemas/MeRow" } }
+
+  /JS/api.crm/users:
+    post:
+      tags: [Auth]
+      operationId: crmUsers
+      summary: CRM users (PRSN) — manager's salesperson picker, names on the support queue
+      x-status: used
+      x-code: provider.users.list
+      requestBody: { $ref: "#/components/requestBodies/ClientIdOnly" }
+      responses:
+        "200":
+          description: Rows with isActive 0 are dropped
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            prsn: { type: [integer, string] }
+                            name: { type: string }
+                            crmRole: { type: [integer, string], enum: [1, 2, 3, "1", "2", "3"], description: "1 Πωλητής, 2 Manager, 3 Υποστήριξη" }
+                            manager: { type: [integer, string] }
+                            isActive: { type: [integer, string] }
+
+  /JS/api.crm/bootstrap:
+    post:
+      tags: [Master data]
+      operationId: crmBootstrap
+      summary: Master lists — machine catalog, project states / categories, salespeople
+      description: Cached 5 min in memory by the app (cleared after a «+ Νέα …»). Arrays are at the top level, with no `data` wrapper.
+      x-status: used
+      x-code: provider.bootstrap
+      requestBody: { $ref: "#/components/requestBodies/ClientIdOnly" }
+      responses:
+        "200":
+          description: Bootstrap
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  dRank: { type: array, items: { $ref: "#/components/schemas/MasterRow" } }
+                  cusUtbl05: { type: array, items: { $ref: "#/components/schemas/MasterRow" } }
+                  machine:
+                    type: object
+                    properties:
+                      categories: { type: array, items: { $ref: "#/components/schemas/MasterRow" } }
+                      marks: { type: array, items: { $ref: "#/components/schemas/MasterRow" } }
+                      models:
+                        type: array
+                        description: "markId wanted (not stored yet)"
+                        items: { $ref: "#/components/schemas/MasterRow" }
+                  prjc:
+                    type: object
+                    properties:
+                      prjState:
+                        type: array
+                        description: "pipeline order kept. Wanted: isClosed / isWon"
+                        items: { $ref: "#/components/schemas/MasterRow" }
+                      prjCategory: { type: array, items: { $ref: "#/components/schemas/MasterRow" } }
+                  prsns:
+                    type: array
+                    description: "«Υπεύθυνος» (ACTPRSN) picker — 18 rows, no isActive"
+                    items:
+                      type: object
+                      properties:
+                        prsn: { type: [integer, string] }
+                        code: { type: string }
+                        name: { type: string, description: first name }
+                        name2: { type: string, description: surname }
+
+  /JS/api.crm/dashboard:
+    post:
+      tags: [Actions]
+      operationId: crmDashboard
+      summary: Αναφορά Ημέρας — four lists for one salesperson
+      description: A row without its id / trdr / date is treated as a contract break (error, never skipped).
+      x-status: used
+      x-code: provider.stats.dailyReport → mappers.dashboardToReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, prsn, fromDate, finalDate]
+              properties:
+                clientID: { type: string }
+                prsn: { type: integer }
+                fromDate: { type: string, format: date }
+                finalDate: { type: string, format: date }
+      responses:
+        "200":
+          description: Top-level arrays, with no `data` wrapper
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  appointments:
+                    description: SOMEETING 2003
+                    type: array
+                    items: { type: object, required: [soaction, trdr, fromDate], properties: { soaction: {}, fromDate: { type: string }, finalDate: { type: string }, comments: { type: string }, trdr: {}, trdr_customer_name: { type: string } } }
+                  followUps:
+                    description: SOTASK 3001
+                    type: array
+                    items: { type: object, required: [soaction, trdr, fromDate], properties: { soaction: {}, fromDate: { type: string }, comments: { type: string }, trdr: {}, trdr_customer_name: { type: string } } }
+                  overdue:
+                    description: SOTASK 3000
+                    type: array
+                    items: { type: object, required: [soaction, trdr, dueDate], properties: { soaction: {}, dueDate: { type: string }, actStatus: {}, comments: { type: string }, trdr: {}, trdr_customer_name: { type: string } } }
+                  pendingOffers:
+                    description: SALDOC 7015
+                    type: array
+                    items: { type: object, required: [findoc, trdr, trnDate], properties: { findoc: {}, fincode: { type: string }, trnDate: { type: string }, comments: { type: string }, trdr: {}, trdr_customer_name: { type: string } } }
+
+  /JS/api.crm/hospitals:
+    post:
+      tags: [Master data]
+      operationId: crmHospitals
+      summary: Hospitals (TRDR of the hospital category) for the doctor form picker
+      x-status: used
+      x-code: provider.stats.listHospitals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID]
+              properties:
+                clientID: { type: string }
+                q: { type: string }
+      responses:
+        "200":
+          description: ~233 rows; isActive 0 dropped
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [trdr]
+                          properties:
+                            trdr: { type: [integer, string] }
+                            code: { type: string }
+                            name: { type: string }
+                            isActive: { type: [integer, string] }
+
+  /JS/api.crm/setMachineCategories:
+    post:
+      tags: [Master data]
+      operationId: crmSetMachineCategories
+      summary: «+ Νέα κατηγορία» — returns the existing row if the name exists (case-insensitive)
+      x-status: used
+      x-code: provider.stats.createMachineRef
+      requestBody: { $ref: "#/components/requestBodies/MachineRefName" }
+      responses:
+        "200": { $ref: "#/components/responses/MachineRefOk" }
+  /JS/api.crm/setMachineMarks:
+    post:
+      tags: [Master data]
+      operationId: crmSetMachineMarks
+      summary: «+ Νέα εταιρεία»
+      x-status: used
+      x-code: provider.stats.createMachineRef
+      requestBody: { $ref: "#/components/requestBodies/MachineRefName" }
+      responses:
+        "200": { $ref: "#/components/responses/MachineRefOk" }
+  /JS/api.crm/setMachineModels:
+    post:
+      tags: [Master data]
+      operationId: crmSetMachineModels
+      summary: «+ Νέο μοντέλο» — markId is sent but not stored yet
+      x-status: used
+      x-code: provider.stats.createMachineRef
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, name]
+              properties:
+                clientID: { type: string }
+                name: { type: string }
+                markId: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/MachineRefOk" }
+
+  /JS/api.crm/setXtrDocBlobData:
+    post:
+      tags: [Files]
+      operationId: crmSetXtrDocBlobData
+      summary: Attach a file to any record (XTRDOC) — built 2026-11-29, not used by the app yet
+      description: |
+        Generic version of `api.crm.customers/setSignature`: it works on any object, so the caller gives `sosource` and `fileName`.
+        **Read back**: every object's `getData` returns the attached files as `XTRDOCDATA` (row shape not documented yet).
+      x-status: unused
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, id, sosource, data, size, fileName, fileType]
+              properties:
+                clientID: { type: string }
+                id: { type: integer, description: "record id in the owning object (trdr, findoc, …)" }
+                sosource:
+                  type: integer
+                  description: "owning object: 12 suppliers, 13 customers, 1351 SALDOC, 1251 PURDOC, …"
+                  examples: [13, 1351]
+                data: { type: string, contentEncoding: base64, description: "file content, no data-URL prefix (as setSignature)" }
+                size: { type: integer, description: bytes }
+                fileName: { type: string }
+                fileType: { type: string, description: "not confirmed: MIME type or extension" }
+      responses:
+        "200":
+          description: "not confirmed — assumed `{ success }` like setSignature"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+
+  # ───────────────────────── api.crm.customers ─────────────────────────
+  /JS/api.crm.customers/list:
+    post:
+      tags: [Customers]
+      operationId: customersList
+      summary: Customer search
+      description: The app sends `q` (simple search) or the separate fields; with none of them it makes no call.
+      x-status: used
+      x-code: provider.doctors.search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID]
+              properties:
+                clientID: { type: string }
+                q: { type: string, description: all fields }
+                name: { type: string, description: NAME LIKE }
+                afm: { type: string }
+                mobilePhone: { type: string, description: TRDEXTRA.VARCHAR03 }
+                isDoctor: { type: integer, const: 1, description: "left out when S1_DOCTORS_ONLY=0" }
+                page: { type: integer, default: 1 }
+                pageSize: { type: integer, default: 60 }
+      responses:
+        "200":
+          description: Customer rows
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { type: array, items: { $ref: "#/components/schemas/CustomerRow" } }
+
+  /JS/api.crm.customers/getData:
+    post:
+      tags: [Customers]
+      operationId: customersGetData
+      summary: One customer with hospitals, machines, signatures (and attached files)
+      description: |
+        Used by every customer screen. The hub, consent and equipment screens currently call it **twice** per page load
+        (BACKEND-CALLS C3). Every answer carries the full signature PNGs. `{success:false, error:"no data"}` = not found.
+      x-status: used
+      x-code: provider.customerById · doctors.getConsent · equipment.listByDoctor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, trdr]
+              properties:
+                clientID: { type: string }
+                trdr: { type: integer }
+      responses:
+        "200":
+          description: One row in `data`
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        maxItems: 1
+                        items:
+                          allOf:
+                            - $ref: "#/components/schemas/CustomerRow"
+                            - type: object
+                              properties:
+                                actType: { type: [integer, string], description: "CCCACTTYPE 1 Ιδιώτης / 2 Δημόσιος" }
+                                dRank: { type: [integer, string], description: CCCDRANK id }
+                                dRankCode: { type: string, description: "CCCDRANK.code 1–4" }
+                                hospitals:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      trdr: {}
+                                      trdRel: { type: [integer, string], description: "the hospital's TRDR" }
+                                      trdRel_customer_code: { type: string }
+                                      trdRel_customer_name: { type: string }
+                                      linenum: { type: [integer, string] }
+                                machines:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      cccMtrCatgeory: {}
+                                      cccMtrMark: {}
+                                      cccMtrModel: {}
+                                      SoYear: {}
+                                      srvContr: {}
+                                      SNCode: { type: string }
+                                      price: {}
+                                      linenum: {}
+                                signatures:
+                                  type: array
+                                  description: "newest by the timestamp in the file name is shown"
+                                  items:
+                                    type: object
+                                    properties:
+                                      name: { type: string, examples: ["SIGNATURE_<signer>_<unix ms>.png"] }
+                                      sofname: { type: string }
+                                      crtDate: { type: string, description: "Athens time, no zone" }
+                                      sodata: { type: string, contentEncoding: base64 }
+                                XTRDOCDATA:
+                                  type: array
+                                  description: "files attached with api.crm/setXtrDocBlobData — shape not documented yet, not read by the app"
+                                  items: { type: object }
+
+  /JS/api.crm.customers/setSignature:
+    post:
+      tags: [Customers, Files]
+      operationId: customersSetSignature
+      summary: Consent signature PNG
+      description: "The consent channels (email / sms / τηλέφωνο / viber) have no field. They are not sent and are lost (HANDOFF #12)."
+      x-status: used
+      x-code: provider.doctors.saveConsent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, trdr, data, size, name]
+              properties:
+                clientID: { type: string }
+                trdr: { type: integer }
+                data: { type: string, contentEncoding: base64, description: "PNG, no data-URL prefix" }
+                size: { type: integer, description: bytes }
+                name: { type: string, description: who signed }
+      responses:
+        "200":
+          description: "{ success }"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+
+  /JS/api.crm.customers/projects:
+    post:
+      tags: [Customers, Projects]
+      operationId: customersProjects
+      summary: A customer's projects (PRJC) — the app pages until totalCount
+      x-status: used
+      x-code: provider.projects.summariesByDoctor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, trdr]
+              properties:
+                clientID: { type: string }
+                trdr: { type: integer }
+                page: { type: integer }
+                pageSize: { type: integer, default: 100 }
+      responses:
+        "200":
+          description: Project rows; a prjState / prjCategory unknown to bootstrap is an error
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { type: array, items: { $ref: "#/components/schemas/ProjectRow" } }
+
+  /JS/api.crm.customers/getTimeline:
+    post:
+      tags: [Customers]
+      operationId: customersGetTimeline
+      summary: Customer «Χρονολόγιο» — actions and documents, newest first
+      description: "Upper-case columns. AMNT here = total incl. VAT (the project timeline sends net)."
+      x-status: used
+      x-code: provider.doctors.timeline → mappers.rowToDocTimelineEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, trdr]
+              properties:
+                clientID: { type: string }
+                trdr: { type: integer }
+      responses:
+        "200":
+          description: Timeline rows
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [ID, TRNDATE]
+                          properties:
+                            COMPANY: {}
+                            OBJTYPE: { type: string, enum: ["1", "2"], description: "1 document, 2 action" }
+                            ID: {}
+                            SOREDIR: { description: "1 call, 2 meeting, 3 task" }
+                            SOSOURCE: {}
+                            TFPRMS: {}
+                            TRNDATE: { type: string }
+                            CODE: { type: string }
+                            COMMENTS: { type: string }
+                            AMNT: {}
+                            FPRMS: { type: string }
+                            IMAGE: {}
+                            REDIR: {}
+
+  # ───────────────────────── api.crm.projects ─────────────────────────
+  /JS/api.crm.projects/getTimeline:
+    post:
+      tags: [Projects]
+      operationId: projectsGetTimeline
+      summary: Project «Χρονολόγιο» — actions (unit crm) and offers (unit emporiko), newest first
+      description: "AMNT here = net value."
+      x-status: used
+      x-code: provider.projects.timeline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, prjc]
+              properties:
+                clientID: { type: string }
+                prjc: { type: integer }
+      responses:
+        "200":
+          description: Timeline rows
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, trndate]
+                          properties:
+                            unit: { enum: [crm, emporiko] }
+                            id: {}
+                            soredir: {}
+                            sosource: { description: "2021 actions, 1351 offers" }
+                            trndate: { type: string }
+                            code: { type: string }
+                            comments: { type: string }
+                            amnt: {}
+                            fprms: { type: string }
+                            image: {}
+
+  /JS/api.crm.projects/search:
+    post:
+      tags: [Projects]
+      operationId: projectsSearch
+      summary: Timeline search over CRM_TIMELINE (refreshed ~every 15 min)
+      x-status: used
+      x-code: provider.projects.search → mappers.rowToTimelineSearchHit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID]
+              properties:
+                clientID: { type: string }
+                q1: { type: string, description: "header fields, each word separate, greeklish" }
+                q2: { type: string, description: "item code/name — documents only" }
+                dateFrom: { type: string, format: date }
+                dateTo: { type: string, format: date, description: inclusive }
+                findoc: { type: integer }
+                unit: { enum: [emporiko, crm] }
+                trdr: { type: string, description: "id or comma list (not sent by the app)" }
+                seller: { type: string, description: not sent by the app }
+                prjc: { type: string, description: not sent by the app }
+                category: { type: string, description: not sent by the app }
+                withItems: { type: boolean, default: true, description: "the app sends false for lists" }
+                page: { type: integer, default: 1 }
+                pageSize: { type: integer, default: 50, maximum: 200, description: "the app sends 30" }
+      responses:
+        "200":
+          description: Rows; header money fields are strings, line items numbers. A row without id/trndate/trdr is an error.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, trndate, trdr]
+                          properties:
+                            unit: { enum: [crm, emporiko] }
+                            id: {}
+                            findoc: {}
+                            soaction: {}
+                            trdr: {}
+                            trdrCode: { type: string }
+                            trdrName: { type: string }
+                            prjc: {}
+                            prjcCode: { type: string }
+                            prjcName: { type: string }
+                            category: { type: string }
+                            typeName: { type: string }
+                            seriesName: { type: string }
+                            trndate: { type: string }
+                            code: { type: string }
+                            prjAmount: { type: string }
+                            docTotal: { type: string }
+                            salesman: {}
+                            salesmanName: { type: string }
+                            comments: { type: string }
+                            remarks: { type: string }
+                            actStatus: {}
+                            actStatusName: { type: string }
+                            actStage: { type: string }
+                            fromDate: { type: string }
+                            finalDate: { type: string }
+                            image: { description: "1–5 on documents" }
+                            items:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  linenum: { type: number }
+                                  mtrl: { type: number }
+                                  itemCode: { type: string }
+                                  itemName: { type: string }
+                                  itemDescription: { type: string }
+                                  qty: { type: number }
+                                  price: { type: number }
+                                  lineval: { type: number }
+
+  # ───────────────────────── api.crm.actions ─────────────────────────
+  /JS/api.crm.actions/getPendings:
+    post:
+      tags: [Actions]
+      operationId: actionsGetPendings
+      summary: Εκκρεμότητες + calls / emails / meetings
+      description: |
+        * customer screen: `{ trdr, actStatus: "0,1,2,3,5,6" }`. No `prsn` → every salesperson's items. The answer also carries
+          the customer's projects (top-level `projects`) for the new-task picker.
+        * «Η μέρα μου» (top of the dashboard): `{ prsn, actStatus: "0,1,2,5,6", toDate }` → open items dated ≤ toDate, all customers.
+
+        Only CRM series come back (SOTASK 3000, SOCALL 1000, SOEMAIL 1003, SOMEETING 2003). The app still drops series 2001 as a guard.
+        Kind from `soredir` (1 call, 2 meeting, 3 task), email by series 1003. An unknown soredir is an error.
+      x-status: used
+      x-code: provider.tasks.pendingsByDoctor / listByUser → mappers.rowToTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, actStatus]
+              properties:
+                clientID: { type: string }
+                trdr: { type: integer }
+                prsn: { type: integer }
+                actStatus: { type: string, description: "comma list of ActStatus" }
+                toDate: { type: string, format: date }
+      responses:
+        "200":
+          description: Pending rows (+ projects when called with trdr)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { type: array, items: { $ref: "#/components/schemas/PendingRow" } }
+                      projects: { type: array, items: { $ref: "#/components/schemas/ProjectRow" } }
+
+  /JS/api.crm.actions/getPendingArrivals:
+    post:
+      tags: [Actions]
+      operationId: actionsGetPendingArrivals
+      summary: The open arrival (SOMEETING 2001 without FINALDATE) of this salesperson at this customer
+      x-status: used
+      x-code: provider.checkIns.openForUser → mappers.rowToCheckIn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, trdr, prsn]
+              properties:
+                clientID: { type: string }
+                trdr: { type: integer }
+                prsn: { type: integer }
+      responses:
+        "200":
+          description: "First row used; column case does not matter"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            soaction: {}
+                            trdr: {}
+                            actprsn: {}
+                            fromdate: { type: string }
+                            finaldate: { type: string }
+                            soactioncode: { type: string }
+
+  /JS/api.crm.actions/getTimeline:
+    post:
+      tags: [Actions]
+      operationId: actionsGetTimeline
+      summary: The chain of actions linked to one item through SOACTIONS
+      x-status: used
+      x-code: provider.tasks.timeline → mappers.rowToTimelineEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, soaction]
+              properties:
+                clientID: { type: string }
+                soaction: { type: integer }
+      responses:
+        "200":
+          description: Newest first; a row without soaction / objectType / date is an error
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [soaction, objectType]
+                          properties:
+                            soaction: {}
+                            trnDate: { type: string }
+                            fromDate: { type: string }
+                            code: { type: string }
+                            comments: { type: string }
+                            actStatus: { $ref: "#/components/schemas/ActStatus" }
+                            series: {}
+                            objectType: { enum: [SOTASK, SOCALL, SOEMAIL, SOMEETING] }
+
+  # ───────────────────────── api.crm.offers / products ─────────────────────────
+  /JS/api.crm.offers/list:
+    post:
+      tags: [Offers]
+      operationId: offersList
+      summary: Offers (SALDOC)
+      description: |
+        | caller | params | status |
+        |---|---|---|
+        | «Προσφορές Πελάτη» | `trdr, page 1, pageSize 200` (all series) | used |
+        | support queue | `series 7015, pageSize 500` | broken — filters on CRM fields that do not exist |
+        | (no screen) | `cccproject` / `cccrequestedby` + `series` | old project model |
+      x-status: used
+      x-code: provider.offers.listByDoctor / listAll / listByProject / listByRequester → mappers.rowToOffer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID]
+              properties:
+                clientID: { type: string }
+                trdr: { type: integer }
+                series: { type: integer }
+                cccproject: { type: integer }
+                cccrequestedby: { type: integer }
+                page: { type: integer }
+                pageSize: { type: integer }
+      responses:
+        "200":
+          description: Offer rows
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { type: array, items: { $ref: "#/components/schemas/OfferRow" } }
+
+  /JS/api.crm.offers/getData:
+    post:
+      tags: [Offers]
+      operationId: offersGetData
+      summary: One offer — called only by the support offer screen
+      description: "Not in the owner's list of existing endpoints. The screen that calls it always fails anyway (`projects.findById` is not built)."
+      x-status: broken
+      x-code: provider.offers.findById
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID, findoc]
+              properties:
+                clientID: { type: string }
+                findoc: { type: integer }
+      responses:
+        "200":
+          description: One offer row
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { type: array, items: { $ref: "#/components/schemas/OfferRow" } }
+
+  /JS/api.crm.products/list:
+    post:
+      tags: [Offers]
+      operationId: productsList
+      summary: Product search (5.527 items — searched as you type, never preloaded)
+      x-status: used
+      x-code: provider.stats.searchProducts / findProduct / listProducts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID]
+              properties:
+                clientID: { type: string }
+                q: { type: string }
+                code: { type: string }
+                page: { type: integer }
+                pageSize: { type: integer, description: "20 in the offer form" }
+      responses:
+        "200":
+          description: A row without mtrl is an error
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [mtrl]
+                          properties:
+                            mtrl: { type: [integer, string] }
+                            code: { type: string }
+                            name: { type: string }
+                            floorPrice: { type: [number, string] }
+                            pricew: { type: [number, string] }
+                            category: { type: [integer, string] }
+
+  /JS/api.crm.prsnin/search:
+    post:
+      tags: [Master data]
+      operationId: prsninSearch
+      summary: Salespeople search — exists, not used (bootstrap prsns already has the list)
+      x-status: unused
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientID]
+              properties:
+                clientID: { type: string }
+                q: { type: string, description: case-sensitive }
+      responses:
+        "200":
+          description: Same columns as bootstrap prsns
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+
+components:
+  requestBodies:
+    ClientIdOnly:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [clientID]
+            properties:
+              clientID: { type: string }
+    MachineRefName:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [clientID, name]
+            properties:
+              clientID: { type: string }
+              name: { type: string }
+
+  responses:
+    SetDataOk:
+      description: The record id (new or updated)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean }
+              id: { type: string }
+    MachineRefOk:
+      description: "New row, or the existing row with `existing: true` (nothing inserted)"
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              success: { type: boolean }
+              id: { type: [integer, string] }
+              code: { type: string }
+              name: { type: string }
+              existing: { type: boolean }
+
+  schemas:
+    Envelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        error: { type: string }
+        errorcode: { type: integer }
+        data: {}
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalCount: { type: integer }
+
+    SetDataBase:
+      type: object
+      required: [service, appid, clientID, object, data]
+      properties:
+        service: { const: setData }
+        appid: { const: 1306 }
+        clientID: { type: string }
+        object: { type: string }
+        form: { type: string, description: "_CRM_ where stated; SOACTION writes use the default form" }
+        key: { type: integer, description: "present = update that record; absent = insert" }
+        data: { type: object }
+
+    SaldocData:
+      type: object
+      required: [SALDOC, ITELINES]
+      properties:
+        SALDOC:
+          type: array
+          maxItems: 1
+          items:
+            type: object
+            properties:
+              SERIES: { const: 7015, description: "S1_OFFER_SERIES — first field" }
+              TRDR: { type: integer }
+              PRJC: { type: integer, description: "left out for an offer without a project" }
+              SALESMAN: { type: integer, description: session PRSN }
+              COMMENTS: { type: string }
+        ITELINES:
+          type: array
+          items:
+            type: object
+            required: [LINENUM, MTRL, QTY1]
+            properties:
+              LINENUM: { type: integer, minimum: 9000001 }
+              MTRL: { type: integer }
+              QTY1: { type: number }
+              PRICE: { type: number, description: "only when typed — otherwise SoftOne prices the line" }
+              DISC1PRC: { type: number, description: "one of DISC1PRC / DISC1VAL / LINEVAL" }
+              DISC1VAL: { type: number }
+              LINEVAL: { type: number }
+
+    ActStatus:
+      type: integer
+      enum: [0, 1, 2, 3, 4, 5, 6]
+      description: "0 Αδιάφορο · 1 Προς έναρξη · 2 Σε εξέλιξη · 3 Ολοκληρώθηκε · 4 Ακυρώθηκε · 5 Σε αναμονή · 6 Σε αναβολή. The CRM shows 0/1/2/5/6 as open, 3 as done, and hides 4."
+
+    MasterRow:
+      type: object
+      required: [id]
+      properties:
+        id: { type: [integer, string] }
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: [integer, string], description: selectable in SoftOne }
+        markId: { type: [integer, string], description: "models only, wanted" }
+
+    MeRow:
+      type: object
+      properties:
+        prsn: { type: [integer, string], description: "the CRM user id and salesman identity" }
+        userid: { type: [integer, string] }
+        username: { type: string }
+        name: { type: string }
+        role: { type: [integer, string], description: "1 Πωλητής, 2 Manager, 3 Υποστήριξη (or crmrole)" }
+        crmrole: { type: [integer, string] }
+        salesman: { type: [integer, string] }
+        manager: { type: [integer, string] }
+
+    CustomerRow:
+      type: object
+      required: [trdr]
+      properties:
+        trdr: { type: [integer, string] }
+        code: { type: string }
+        name: { type: string }
+        firstName: { type: string, description: CCCFNAME }
+        lastName: { type: string, description: CCCLNAME }
+        afm: { type: string }
+        email: { type: string }
+        phone01: { type: string }
+        phone02: { type: string }
+        mobilePhone: { type: string, description: TRDEXTRA.VARCHAR03 }
+        address: { type: string }
+        city: { type: string }
+        zip: { type: string }
+        isDoctor: { type: [integer, string] }
+        salesman: { type: [integer, string] }
+        insDate: { type: string }
+        updDate: { type: string }
+        guid: { type: string }
+
+    ProjectRow:
+      type: object
+      required: [prjc]
+      properties:
+        prjc: { type: [integer, string] }
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: [integer, string] }
+        prjState: { type: [integer, string], description: "bootstrap prjc.prjState id; left out when empty" }
+        prjCategory: { type: [integer, string], description: "bootstrap prjc.prjCategory id; left out when empty" }
+        insDate: { type: string }
+        updDate: { type: string }
+
+    PendingRow:
+      type: object
+      properties:
+        soaction: {}
+        soredir: { description: "1 call, 2 meeting, 3 task" }
+        series: {}
+        trdr: {}
+        trdr_customer_code: { type: string }
+        trdr_customer_name: { type: string }
+        prjc: {}
+        prjc_prjc_code: { type: string }
+        prjc_prjc_name: { type: string }
+        actStatus: { $ref: "#/components/schemas/ActStatus" }
+        comments: { type: string }
+        dueDate: { type: string, description: tasks }
+        fromDate: { type: string }
+        actPrsn: {}
+        actPrsn_prsnin_name: { type: string }
+        actPrsn_prsnin_name2: { type: string }
+
+    OfferRow:
+      type: object
+      required: [findoc, trdr]
+      properties:
+        findoc: { type: [integer, string] }
+        fincode: { type: string }
+        series: {}
+        trnDate: { type: string }
+        trdr: { type: [integer, string] }
+        trdr_customer_name: { type: string }
+        netAmnt: {}
+        sumAmnt: {}
+        comments: { type: string }
+        insDate: { type: string }
+        updDate: { type: string }
+        itelines:
+          type: array
+          items:
+            type: object
+            properties:
+              mtrlines: {}
+              mtrl: {}
+              mtrl_item_code: { type: string }
+              mtrl_item_name: { type: string }
+              qty1: {}
+              price: {}
+              disc1prc: {}
+              disc2prc: {}
+              lineval: {}
+              linenum: {}
+        cccproject: { description: "old model — not a SoftOne field" }
+        cccversion: { description: "old model" }
+        ccccrmstatus: { description: "old model — missing, so every offer reads as «Στάλθηκε»" }
+        cccclosed: { description: "old model" }
+        cccrequestedby: { description: "old model" }
+        cccansweredby: { description: "old model" }
+        cccansweredat: { description: "old model" }
