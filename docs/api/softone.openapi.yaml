@@ -734,7 +734,6 @@ paths:
       summary: One customer with hospitals, machines and signatures
       description: |
         Used by every customer screen. Every answer carries the full signature PNGs. `{success:false, error:"No data"}` = not found.
-        There is no `actType` (CCCACTTYPE) in the row.
       x-code: provider.customerById · doctors.getConsent · equipment.listByDoctor
       requestBody:
         required: true
@@ -763,6 +762,7 @@ paths:
                             - $ref: "#/components/schemas/CustomerRow"
                             - type: object
                               properties:
+                                actType: { type: [integer, string], enum: [1, 2, "1", "2"], description: "CCCACTTYPE — 1 Ιδιώτης, 2 Δημόσιος" }
                                 dRank: { type: [integer, string], description: "CCCDRANK id (= code 1–4)" }
                                 utbl05: { type: [integer, string], description: TRDEXTRA.UTBL05 }
                                 hospitals:
@@ -859,10 +859,10 @@ paths:
     post:
       tags: [Customers]
       operationId: customersGetTimeline
-      summary: Customer «Χρονολόγιο» — the customer's documents and actions
+      summary: Customer «Χρονολόγιο» — the customer's documents and actions, newest first
       description: |
         Upper-case columns. AMNT = total incl. VAT (the project timeline sends net). Documents: SOSOURCE 1351/1251 with
-        TFPRMS 201, 202, 203, 500, 501, and 1352. **Ordered `EVENTDATE, ID DESC` = oldest first**; the app shows it in that order.
+        TFPRMS 201, 202, 203, 500, 501, and 1352. Newest first (`EVENTDATE DESC, ID DESC`).
       x-code: provider.doctors.timeline → mappers.rowToDocTimelineEntry
       requestBody:
         required: true
