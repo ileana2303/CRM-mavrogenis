@@ -1059,7 +1059,7 @@ paths:
           tasks (3000) with DUEDATE ≤ toDate, but calls / emails / meetings only with FROMDATE **on** toDate (earlier ones are not returned).
 
         Series 1000, 1003, 3000, 2003 only, newest FROMDATE first. Optional filter `prjc`. Kind from `soredir`
-        (1 call, 2 meeting, 3 task, 4 email); the app recognises email by series 1003.
+        (1 call, 2 meeting, 3 task, 4 email); series 1003 also marks an email.
         `projects` (when `trdr` is given) are the customer's CRM projects (COMPANY, PRJCRM 2), as in
         `api.crm.customers/projects`; `null` without `trdr`.
       x-code: provider.tasks.pendingsByDoctor / listByUser → mappers.rowToTask
