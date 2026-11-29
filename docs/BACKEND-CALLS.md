@@ -109,7 +109,7 @@ Base URL `https://mavrogenis.oncloud.gr/s1services`. Answers are gzip + `windows
 | `api.crm/users` | — | managers' salesperson picker |
 | `api.crm/bootstrap` | — | machine catalog, project states / categories, salespeople |
 | `api.crm/dashboard` | `prsn, fromDate, finalDate` | Αναφορά Ημέρας |
-| `api.crm/hospitals` | `q?` | hospital picker |
+| `api.crm/hospitals` | — | hospital picker |
 | `api.crm/setMachineCategories` · `setMachineMarks` · `setMachineModels` | `name, markId?` | «+ Νέα …» |
 | `api.crm/setXtrDocBlobData` | `id, sosource, data, size, fileName, fileType` | attach a file to any record (not used by a screen yet) |
 | `api.crm.customers/list` | `q \| name \| afm \| mobilePhone, isDoctor, page, pageSize` | customer search |
