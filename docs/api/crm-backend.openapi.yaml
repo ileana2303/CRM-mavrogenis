@@ -3,8 +3,8 @@ info:
   title: CRM backend (Next.js) — every call the browser makes
   version: "2026-11-29"
   description: |
-    The iPad app talks only to our Next.js server. That server calls SoftOne, ΑΑΔΕ and Gemini
-    (see [softone.openapi.yaml](softone.openapi.yaml)). Overview and status per call: [docs/BACKEND-CALLS.md](../BACKEND-CALLS.md).
+    The iPad app talks only to our Next.js server. That server calls SoftOne and Gemini
+    (see [softone.openapi.yaml](softone.openapi.yaml)). Overview: [docs/BACKEND-CALLS.md](../BACKEND-CALLS.md).
 
     **Two kinds of call**
 
@@ -20,11 +20,6 @@ info:
 
     **Action results.** A write action either redirects (success) or returns `{ "error": "…" }` (SoftOne refusal or bad
     input), and the form keeps what was typed (`ActionForm`). `x-redirect` gives the success target.
-  x-status-legend:
-    used: used by a screen and working
-    broken: reachable from a screen but fails
-    soon: behind a «Σύντομα διαθέσιμο» flag (src/lib/features.ts SOON) — waits for a SoftOne endpoint
-    remove: no screen / old project model — delete
 servers:
   - url: /
     description: the CRM itself (same origin)
@@ -35,9 +30,6 @@ tags:
   - name: Actions
     description: Εκκρεμότητες, next actions, calls, arrivals
   - name: Projects & offers
-  - name: Support
-  - name: Old project model
-    description: written before projects became PRJC — no SoftOne endpoint will exist in this shape
 
 paths:
   # ───────────────────────── HTTP routes ─────────────────────────
@@ -46,7 +38,6 @@ paths:
       tags: [HTTP routes]
       operationId: searchCustomers
       summary: Live customer search («Πελάτες»)
-      x-status: used
       x-file: src/app/api/customers/search/route.ts
       x-softone: ["api.crm.customers/list {q, isDoctor:1, page:1, pageSize:60}"]
       security: [{ session: [] }]
@@ -81,7 +72,6 @@ paths:
       description: |
         * **list**: `q1` and/or `q2` (at least one with 2+ characters, otherwise an empty page with no SoftOne call).
         * **document detail**: `unit=emporiko&findoc=<id>` → `{ row }` with `items[]`.
-      x-status: used
       x-file: src/app/api/timeline/search/route.ts
       x-softone: ["api.crm.projects/search (list: withItems false, pageSize 30 · detail: findoc, unit emporiko, withItems true)"]
       security: [{ session: [] }]
@@ -113,7 +103,6 @@ paths:
       tags: [HTTP routes]
       operationId: speechConfig
       summary: Is server dictation (Gemini) available?
-      x-status: used
       x-file: src/app/api/speech/config/route.ts
       security: [{ session: [] }]
       responses:
@@ -132,7 +121,6 @@ paths:
       tags: [HTTP routes]
       operationId: speechTranscribe
       summary: Audio → Greek text (dictation into a textarea)
-      x-status: used
       x-file: src/app/api/speech/transcribe/route.ts
       x-external: ["Google Gemini generateContent (GEMINI_TRANSCRIBE_MODEL, default gemini-2.5-flash), 60 s timeout"]
       security: [{ session: [] }]
@@ -166,7 +154,6 @@ paths:
       tags: [Login]
       operationId: loginAction
       summary: Log in with SoftOne credentials
-      x-status: used
       x-file: src/app/(auth)/login/actions.ts
       x-softone: ["login", "authenticate", "api.crm/me"]
       x-redirect: "`next` (if an app path) or the role's home (/dashboard, /support/requests for SUPPORT)"
@@ -197,7 +184,6 @@ paths:
       tags: [Login]
       operationId: logoutAction
       summary: Delete the session cookie
-      x-status: used
       x-file: src/app/(auth)/login/actions.ts
       x-redirect: /login
       responses:
@@ -209,7 +195,6 @@ paths:
       tags: [Customer]
       operationId: saveDoctorAction
       summary: New or edited doctor (save is allowed with empty required fields)
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone:
         - "new: setData CUSTOMER _CRM_ → api.crm.customers/getData"
@@ -239,58 +224,11 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ActionError" }
 
-  /_actions/customers/lookupAfmAction:
-    post:
-      tags: [Customer]
-      operationId: lookupAfmAction
-      summary: Fill the doctor form from the ΑΑΔΕ register
-      description: "At most 30 lookups per user per 10 min (in memory) — each one counts against the company's ΑΑΔΕ limit."
-      x-status: broken
-      x-status-note: "ΑΑΔΕ rejected the codes on 2026-11-17 (HANDOFF #9)"
-      x-file: src/app/(app)/customers/afm-actions.ts
-      x-external: ["ΑΑΔΕ RgWsPublic2 rgWsPublic2AfmMethod (SOAP 1.2, 15 s timeout)"]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              description: "called from code: lookupAfmAction(afm)"
-              properties:
-                afm: { type: string, description: "9 digits, checksum validated first" }
-      responses:
-        "200":
-          description: Register data, or a Greek error message
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: object
-                    properties:
-                      ok: { const: true }
-                      afm: { type: string }
-                      legalName: { type: string }
-                      commercialTitle: { type: [string, "null"] }
-                      firstName: { type: string, description: "natural persons only" }
-                      lastName: { type: string }
-                      taxOffice: { type: string }
-                      profession: { type: string }
-                      address: { type: string }
-                      postalCode: { type: string }
-                      city: { type: string }
-                      active: { type: boolean }
-                  - type: object
-                    properties:
-                      ok: { const: false }
-                      error: { type: string }
-
   /_actions/customers/saveConsentAction:
     post:
       tags: [Customer]
       operationId: saveConsentAction
       summary: Consent signature
-      x-status: used
-      x-status-note: "the four channel ticks are read but sent nowhere — no SoftOne field (HANDOFF #12)"
       x-file: src/app/(app)/customers/actions.ts
       x-softone: ["api.crm.customers/setSignature {trdr, data, size, name}"]
       x-redirect: "/customers/{doctorId}?saved=consent"
@@ -305,10 +243,6 @@ paths:
                 doctorId: { type: string }
                 signerName: { type: string }
                 signature: { type: string, description: "data:image/png;base64,…" }
-                ch_email: { const: "on" }
-                ch_sms: { const: "on" }
-                ch_phone: { const: "on" }
-                ch_viber: { const: "on" }
       responses:
         "200": { $ref: "#/components/responses/ActionError" }
 
@@ -317,7 +251,6 @@ paths:
       tags: [Customer]
       operationId: saveEquipmentAction
       summary: Installed equipment (the whole list)
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone: ["getData + bootstrap", "setData CUSTOMER key _CRM_ {CCCTRDMACHINES} (skipped if unchanged)", "getData + bootstrap"]
       x-redirect: "/customers/{doctorId}?saved=equipment"
@@ -359,7 +292,6 @@ paths:
       tags: [Customer]
       operationId: createMachineRefAction
       summary: «+ Νέα κατηγορία / εταιρεία / μοντέλο» in the equipment pickers
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone: ["api.crm/setMachineCategories | setMachineMarks | setMachineModels {name, markId?}", "clears the bootstrap cache"]
       requestBody:
@@ -392,61 +324,11 @@ paths:
       tags: [Customer]
       operationId: customerTimelineAction
       summary: «Χρονολόγιο» on the customer hub (loaded when the modal opens)
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone: ["api.crm.customers/getTimeline {trdr}"]
       requestBody: { $ref: "#/components/requestBodies/IdArg" }
       responses:
         "200": { $ref: "#/components/responses/TimelineResult" }
-
-  /_actions/customers/setOfferClosedAction:
-    post:
-      tags: [Customer]
-      operationId: setOfferClosedAction
-      summary: «Κλείστηκε» Ναι / Όχι / Μερικώς on «Προσφορές Πελάτη»
-      x-status: broken
-      x-status-note: "offers.update is not built — always returns an error (HANDOFF #8)"
-      x-file: src/app/(app)/customers/actions.ts
-      x-redirect: "/customers/{doctorId}/offers"
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              properties:
-                doctorId: { type: string }
-                offerId: { type: string }
-                closed: { enum: ["", YES, NO, PARTIAL] }
-      responses:
-        "200": { $ref: "#/components/responses/ActionError" }
-
-  /_actions/customers/saveVisitAction:
-    post:
-      tags: [Customer]
-      operationId: saveVisitAction
-      summary: Καταγραφή επίσκεψης (also saveVisitThenProjectAction = the same + go to «Νέο Project»)
-      x-status: soon
-      x-status-note: "SOON.visits — visits.create has no SoftOne home yet (BACKEND-CALLS C1 #1)"
-      x-file: src/app/(app)/customers/actions.ts
-      x-redirect: "/customers/{doctorId}?saved=visit — or /customers/{doctorId}/projects/new"
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              properties:
-                doctorId: { type: string }
-                contactMethod: { enum: [VISIT, PHONE, EMAIL] }
-                topic: { enum: [GENERAL, EQUIPMENT, PROJECT, OFFER] }
-                outcome: { enum: [NONE, CONTACT, SEND_MATERIAL, DEMO, OFFER] }
-                nextActionDate: { type: string, format: date }
-                comment: { type: string }
-                projectId: { type: string }
-                intent: { enum: ["", newProject] }
-      responses:
-        "303": { description: redirect }
 
   # ───────────────────────── Actions ─────────────────────────
   /_actions/customers/checkInAction:
@@ -455,7 +337,6 @@ paths:
       operationId: checkInAction
       summary: «Άφιξη» (or a plain departure without a report)
       description: Arrive does nothing if an arrival is already open; depart does nothing if none is open.
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone:
         - "api.crm.actions/getPendingArrivals {trdr, prsn}"
@@ -497,7 +378,6 @@ paths:
       operationId: departWithReportAction
       summary: «Αναχώρηση» with the visit report and an optional next action
       description: "If only the next action fails, the departure stays saved and the error says so."
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone:
         - "api.crm.actions/getPendingArrivals {trdr, prsn}"
@@ -527,7 +407,6 @@ paths:
       operationId: logCallAction
       summary: «Καταγραφή κλήσης» after tapping the customer's phone, with an optional follow-up
       description: "If only the follow-up fails, the call stays saved (no duplicate on retry)."
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone:
         - "setData SOCALL {SERIES 1000, TRNDATE, TRDR, ACTPRSN, FROMDATE, COMMENTS, ACTSTATUS 3}"
@@ -555,7 +434,6 @@ paths:
       tags: [Actions]
       operationId: addTaskAction
       summary: «Νέα εκκρεμότητα»
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone: ["setData SOTASK {SERIES 3000, TRNDATE, TRDR, PRJC?, ACTPRSN, COMMENTS, DUEDATE, ACTSTATUS 1}"]
       x-redirect: "/customers/{doctorId}/pending"
@@ -581,7 +459,6 @@ paths:
       tags: [Actions]
       operationId: toggleTaskAction
       summary: «✓ Ολοκλήρωση» / reopen — on the item's own object
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone: ["setData SOTASK | SOCALL | SOEMAIL | SOMEETING key {ACTSTATUS 3 | 1}"]
       x-redirect: "`back` (app path) or /customers/{doctorId}/pending?filter=…"
@@ -608,7 +485,6 @@ paths:
       operationId: nextActionAction
       summary: «→ Επόμενη ενέργεια» — create the follow-up, then close the source item
       description: "Create first: if SoftOne refuses it, the source stays open. If only the close fails, the follow-up exists and the error says so."
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone:
         - "setData SOCALL 1000 | SOEMAIL 1003 | SOMEETING 2003 {TRNDATE, TRDR, PRJC?, ACTPRSN, FROMDATE, COMMENTS, SOACTIONS}"
@@ -642,7 +518,6 @@ paths:
       tags: [Actions]
       operationId: taskTimelineAction
       summary: Tap on a task title — the chain of linked actions
-      x-status: used
       x-file: src/app/(app)/customers/actions.ts
       x-softone: ["api.crm.actions/getTimeline {soaction}"]
       requestBody: { $ref: "#/components/requestBodies/IdArg" }
@@ -655,7 +530,6 @@ paths:
       tags: [Projects & offers]
       operationId: createS1ProjectAction
       summary: «Νέο Project»
-      x-status: used
       x-file: src/app/(app)/customers/[id]/projects/actions.ts
       x-softone: ["setData PRJC _CRM_ {CODE '0*', PRJCRM 2, NAME, TRDR, PRJCATEGORY, PRJSTATE, REMARKS?, SALESMAN}"]
       x-redirect: "/customers/{doctorId}/projects?saved=1"
@@ -680,7 +554,6 @@ paths:
       tags: [Projects & offers]
       operationId: setProjectStateAction
       summary: «Αλλαγή σταδίου» (no call when the stage did not change)
-      x-status: used
       x-file: src/app/(app)/customers/[id]/projects/actions.ts
       x-softone: ["setData PRJC key _CRM_ {PRJSTATE}"]
       x-redirect: "/customers/{doctorId}/projects/{projectId}?saved=state"
@@ -704,7 +577,6 @@ paths:
       tags: [Projects & offers]
       operationId: projectTimelineAction
       summary: «Χρονολόγιο» on the project screen
-      x-status: used
       x-file: src/app/(app)/customers/[id]/projects/actions.ts
       x-softone: ["api.crm.projects/getTimeline {prjc}"]
       requestBody: { $ref: "#/components/requestBodies/IdArg" }
@@ -716,7 +588,6 @@ paths:
       tags: [Projects & offers]
       operationId: searchProductsAction
       summary: Product search for an offer line (2+ characters, 20 rows)
-      x-status: used
       x-file: src/app/(app)/customers/[id]/projects/actions.ts
       x-softone: ["api.crm.products/list {q, page 1, pageSize 20}"]
       requestBody:
@@ -754,7 +625,6 @@ paths:
       tags: [Projects & offers]
       operationId: calculateProjectOfferAction
       summary: Live offer totals — SoftOne prices / VAT, nothing saved
-      x-status: used
       x-file: src/app/(app)/customers/[id]/projects/actions.ts
       x-softone: ["calculate SALDOC _CRM_ (same data as the save)"]
       requestBody:
@@ -802,7 +672,6 @@ paths:
       description: |
         After the offer is saved, the two follow-up writes never send the user back to the form, because a second save would duplicate the offer:
         a failed close adds `&task=failed`, and a failed stage move adds `&stage=failed`.
-      x-status: used
       x-file: src/app/(app)/customers/[id]/projects/actions.ts
       x-softone:
         - "setData SALDOC _CRM_ {SERIES 7015, TRDR, PRJC?, SALESMAN, COMMENTS?} + ITELINES"
@@ -828,92 +697,6 @@ paths:
                 fromKind: { $ref: "#/components/schemas/ActionKind" }
       responses:
         "200": { $ref: "#/components/responses/ActionError" }
-
-  # ───────────────────────── Support ─────────────────────────
-  /_actions/support/priceOfferAction:
-    post:
-      tags: [Support]
-      operationId: priceOfferAction
-      summary: Support prices an offer request (SUPPORT / MANAGER)
-      x-status: broken
-      x-status-note: "offers.update is not built; the error is not caught, so it shows the error page. The support area is built on CRM fields that SoftOne does not have (BACKEND-CALLS C2)."
-      x-file: src/app/(app)/support/actions.ts
-      x-redirect: /support/requests?answered=1
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              properties:
-                offerId: { type: string }
-                supportNotes: { type: string }
-                "discount_{lineNo}": { type: string }
-                "special_{lineNo}": { type: string }
-      responses:
-        "303": { description: redirect }
-
-  # ───────────────────────── Old project model ─────────────────────────
-  /_actions/projects/followUpAction:
-    post:
-      tags: [Old project model]
-      operationId: followUpAction
-      summary: Project follow-up (screen behind SOON.projects)
-      x-status: soon
-      x-status-note: "needs a decision first (HANDOFF #6), then a rebuild on SOACTION / PRJC"
-      x-file: src/app/(app)/customers/[id]/projects/actions.ts
-      responses:
-        "303": { description: redirect }
-  /_actions/projects/reviseAction:
-    post:
-      tags: [Old project model]
-      operationId: reviseAction
-      summary: Offer revision (screen behind SOON.projects)
-      x-status: soon
-      x-status-note: "needs a decision first (HANDOFF #4), then a rebuild on SALDOC"
-      x-file: src/app/(app)/customers/[id]/projects/actions.ts
-      responses:
-        "303": { description: redirect }
-  /_actions/projects/closeProjectAction:
-    post:
-      tags: [Old project model]
-      operationId: closeProjectAction
-      summary: Close a project with per-line won / competitor (screen behind SOON.projects)
-      x-status: soon
-      x-status-note: "needs a decision first (HANDOFF #7), then a rebuild on PRJC"
-      x-file: src/app/(app)/customers/[id]/projects/actions.ts
-      responses:
-        "303": { description: redirect }
-  /_actions/projects/createProjectAction:
-    post:
-      tags: [Old project model]
-      operationId: createProjectAction
-      summary: Old «Νέο Project» with lines — also createProjectRequestOfferAction
-      x-status: remove
-      x-status-note: "no screen uses it (replaced by createS1ProjectAction)"
-      x-file: src/app/(app)/customers/[id]/projects/actions.ts
-      responses:
-        "303": { description: redirect }
-  /_actions/projects/requestOfferAction:
-    post:
-      tags: [Old project model]
-      operationId: requestOfferAction
-      summary: Old offer request to support
-      x-status: remove
-      x-status-note: no screen uses it
-      x-file: src/app/(app)/customers/[id]/projects/actions.ts
-      responses:
-        "303": { description: redirect }
-  /_actions/projects/markOfferSentAction:
-    post:
-      tags: [Old project model]
-      operationId: markOfferSentAction
-      summary: Old «offer sent to the doctor»
-      x-status: remove
-      x-status-note: no screen uses it
-      x-file: src/app/(app)/customers/[id]/projects/actions.ts
-      responses:
-        "303": { description: redirect }
 
 components:
   securitySchemes:
