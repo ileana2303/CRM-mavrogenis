@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/server/auth/jwt";
 import { LAST_DOCTOR_COOKIE } from "@/lib/constants";
 
-const PUBLIC = ["/login", "/manifest.webmanifest", "/sw.js", "/icons", "/offline"];
+// /api/docs has its own gate (DOCS_PIN, src/server/auth/docs-access.ts) instead of the SoftOne login
+const PUBLIC = ["/login", "/manifest.webmanifest", "/sw.js", "/icons", "/offline", "/api/docs"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

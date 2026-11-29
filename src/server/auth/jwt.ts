@@ -17,7 +17,8 @@ export interface Session {
   s1Salesman?: string;
 }
 
-function secret() {
+/** HS256 key from SESSION_SECRET – also signs the /api/docs access cookie. */
+export function secret() {
   const s = process.env.SESSION_SECRET;
   if (!s || s.length < 16) throw new Error("SESSION_SECRET missing or too short (.env.local)");
   return new TextEncoder().encode(s);
