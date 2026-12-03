@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { Icon } from "@/components/icons";
@@ -49,6 +50,9 @@ export function LoginForm({ next, expired, passwordChanged }: { next?: string; e
       <button className="btn-primary w-full" disabled={pending}>
         {pending ? el.app.loading : el.login.submit}
       </button>
+      <Link href="/forgot" className="text-sm text-brand-700 text-center hover:underline">
+        {el.forgot.link}
+      </Link>
       <p className="text-xs text-[var(--muted)] text-center">{el.login.hintSoftOne}</p>
     </form>
   );

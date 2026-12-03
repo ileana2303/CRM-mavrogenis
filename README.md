@@ -10,7 +10,7 @@ Start with [`HANDOFF.md`](HANDOFF.md) (state, rules, open items) and [`docs/SOFT
 
 ```bash
 npm install
-cp .env.example .env.local   # SESSION_SECRET, S1_* (SoftOne), GSIS_* (ΑΑΔΕ ΑΦΜ lookup)
+cp .env.example .env.local   # SESSION_SECRET, APP_BASE_URL, S1_* (SoftOne), GSIS_* (ΑΑΔΕ ΑΦΜ lookup), SMTP_* (reset email)
 npm run dev                  # http://localhost:3000
 ```
 
@@ -33,6 +33,8 @@ Installability requires HTTPS or the production build.
 src/
   app/                       Next.js 15 App Router (Server Components + Server Actions)
     (auth)/login             username/password → signed httpOnly cookie (jose HS256); change-password action
+    (auth)/forgot            request a password-reset link by email (SMTP not wired yet — see HANDOFF.md)
+    (auth)/reset             email-link landing: validates the token, sets the new password
     (app)/                   authenticated shell: header, bottom nav (mobile) / sidebar (tablet+)
       dashboard              Αναφορά Ημέρας
       customers              search → results → doctor form → consent → hub + 7 tabs
@@ -71,6 +73,7 @@ is historical). Implemented today in `src/server/data/softone/provider.ts`:
 |---|---|
 | login / role / users | `login` + `authenticate`, `api.crm/me`, `api.crm/users` |
 | change password (user menu) | `changePassword`, then `login` + `authenticate` with the new password |
+| forgot password (`/forgot` → `/reset`) | `api.crm/getResetToken`, `api.crm/challengeResetToken`, then `changePassword` without `old` — SMTP pending, see HANDOFF.md |
 | Αναφορά Ημέρας | `api.crm/dashboard` |
 | customers (search, read, create, update) | `api.crm.customers/list`, `/getData`; `setData CUSTOMER` form `_CRM_` |
 | hospitals | `api.crm/hospitals` (TRDR rows); links `CCCTRDTRDR {TRDREL, LINENUM}` |

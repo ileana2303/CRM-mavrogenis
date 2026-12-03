@@ -39,6 +39,21 @@ response `objs[0].REFID`** — it differs per user). The CRM keeps the clientID 
 the new clientID in the cookie. **Not yet verified against the live server** — the error text for a wrong current
 password is shown to the user as SoftOne returns it.
 
+**Forgot password** (`/forgot` → email link → `/reset`):
+1. **Mint** — JS call `POST /s1services/JS/api.crm/getResetToken` with **only** `{ "email": "…" }` (**no `clientID`** —
+   the user is logged out). Reply is **flat**, not the `data[]` envelope: `{ "success": true, "clientID": "<token>" }`
+   or `{ "success": false, "error": "…" }`. Any `success:false` (unknown email or error) → the CRM stays silent.
+2. **Validate** (on landing at `/reset`) — JS call `POST /s1services/JS/api.crm/challengeResetToken` with **only**
+   `{ "clientID": "<token>" }`. Reply `{ "success": true }` (token valid) or `{ "success": false, "error": "…" }`
+   (invalid/expired). A missing or `success:false` token shows the broken-link screen; only valid reveals the form.
+3. **Reset** — same `changePassword` service **without `old`**
+   (`{ "service": "changePassword", "clientID": "<reset token>", "new": "…", "appID": 1306 }`).
+
+The token is **minted server-side by SoftOne** from the email — the CRM never encodes it (the signing key stays in
+SoftOne). Ideally it is **single-use, short-lived, reset-only** rather than a live clientID (email links leak).
+**Still on the infra side, not built here:** SMTP to send the link (the CRM will send it). State:
+[`HANDOFF.md`](../HANDOFF.md) open items 13–14.
+
 | fn | params | returns |
 |---|---|---|
 | `me` ✔ | — | `{ success, role (1 Πωλητής / 2 Manager / 3 Υποστήριξη), prsn, name }` — PRSN is the salesman identity (TRDR.SALESMAN points to it) |
