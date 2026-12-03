@@ -633,6 +633,7 @@ export function rowToDocTimelineEntry(r: S1TimelineRow, amountBasis: "NET" | "TO
     code: pickCol(r, "code") ?? "",
     at,
     comments: pickCol(r, "comments") ?? "",
+    ...(commercial ? { findoc: id } : {}),
     ...(Number.isFinite(amount) && amount !== 0 ? { amount, amountBasis } : {}),
   };
 }

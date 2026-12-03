@@ -3,7 +3,7 @@ import { el } from "@/lib/i18n/el";
 import type { Task } from "@/server/domain/types";
 import { taskTimelineAction } from "@/app/(app)/customers/actions";
 import { Icon } from "./icons";
-import { KindIcon } from "./timeline";
+import { KindIcon } from "./kind-icon";
 import { TimelineButton } from "./timeline-button";
 
 /**
