@@ -487,6 +487,9 @@ export const el = {
     current: "Αυτή",
     empty: "Δεν υπάρχουν ενέργειες ακόμη.",
     error: "Το SoftOne δεν επέστρεψε το χρονολόγιο",
+    showItems: "Ανάλυση ειδών",
+    hideItems: "Απόκρυψη ειδών",
+    itemsLoadError: "Δεν φορτώθηκαν τα είδη της προσφοράς",
     amountBasis: { NET: "Καθαρή αξία", TOTAL: "Σύνολο" },
     kinds: {
       TASK: "Εκκρεμότητα",

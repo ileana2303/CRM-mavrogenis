@@ -1,11 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, useTransition, type ReactNode } from "react";
 import { el } from "@/lib/i18n/el";
 import type { TimelineEntry } from "@/server/domain/types";
 import { Modal } from "./modal";
 import { Empty } from "./ui";
-import { Timeline } from "./timeline";
+
+const Timeline = dynamic(() => import("./timeline").then((m) => m.Timeline), { loading: () => <TimelineSkeleton /> });
 
 export type TimelineResult = { entries: TimelineEntry[] } | { error: string };
 
