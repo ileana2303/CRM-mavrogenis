@@ -51,7 +51,7 @@ password is shown to the user as SoftOne returns it.
 
 The token is **minted server-side by SoftOne** from the email — the CRM never encodes it (the signing key stays in
 SoftOne). Ideally it is **single-use, short-lived, reset-only** rather than a live clientID (email links leak).
-**Still on the infra side, not built here:** SMTP to send the link (the CRM will send it). State:
+The CRM sends the link itself, through Microsoft 365 (Graph `sendMail`). State:
 [`HANDOFF.md`](../HANDOFF.md) open items 13–14.
 
 | fn | params | returns |
