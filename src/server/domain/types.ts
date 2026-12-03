@@ -403,6 +403,8 @@ export interface TimelineEntry {
   amount?: number;
   /** what `amount` is: the project timeline sends the net value, the customer timeline the total (his design, 2026-11-19) */
   amountBasis?: "NET" | "TOTAL";
+  /** SALDOC FINDOC when `kind` is OFFER (emporiko row on getTimeline) */
+  findoc?: string;
 }
 
 /** `api.crm.projects/search` — CRM action vs sales document (CRM_TIMELINE). */

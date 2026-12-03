@@ -1,29 +1,14 @@
-import type { ReactNode } from "react";
+"use client";
+
 import { el } from "@/lib/i18n/el";
 import { athensDate, athensDatePlus, TZ } from "@/lib/athens";
 import { fmtEur, fmtTime } from "@/lib/format";
-import type { TimelineEntry, TimelineKind } from "@/server/domain/types";
-import { Icon } from "./icons";
+import { offerFindoc } from "@/lib/offer-findoc";
+import type { TimelineEntry } from "@/server/domain/types";
+import { kindMeta } from "./kind-icon";
+import { OfferItemsToggle } from "./timeline-offer-items";
 
-/** colour + icon per type – one look for the task chain (modal) and the project timeline (card) */
-const KIND: Record<TimelineKind, { icon: (p: { size?: number }) => ReactNode; bubble: string }> = {
-  TASK: { icon: Icon.clipboard, bubble: "bg-amber-100 text-amber-700" },
-  CALL: { icon: Icon.phone, bubble: "bg-emerald-100 text-emerald-700" },
-  EMAIL: { icon: Icon.mail, bubble: "bg-sky-100 text-sky-700" },
-  MEETING: { icon: Icon.users, bubble: "bg-violet-100 text-violet-700" },
-  OFFER: { icon: Icon.file, bubble: "bg-brand-100 text-brand-700" },
-  OTHER: { icon: Icon.calendar, bubble: "bg-slate-100 text-slate-600" },
-};
-
-/** the timeline's coloured round icon, for list rows (pending list, «Η μέρα μου») */
-export function KindIcon({ kind, size = 36 }: { kind: TimelineKind; size?: number }) {
-  const k = KIND[kind];
-  return (
-    <span className={`grid shrink-0 place-items-center rounded-full ${k.bubble}`} style={{ width: size, height: size }} title={el.timeline.kinds[kind]}>
-      {k.icon({ size: Math.round(size * 0.48) })}
-    </span>
-  );
-}
+export { KindIcon } from "./kind-icon";
 
 const STATUS_TONE: Record<number, string> = {
   1: "bg-brand-50 text-brand-700 ring-brand-200",
@@ -41,7 +26,7 @@ function dayLabel(day: string, sample: string): string {
 }
 
 /**
- * Vertical timeline, newest first, grouped by day (Athens). Pure markup – usable from server pages and client modals.
+ * Vertical timeline, newest first, grouped by day (Athens). Used from client modals.
  * `currentId` marks the entry the user came from (the Εκκρεμότητα whose chain is shown).
  */
 export function Timeline({ entries, currentId }: { entries: TimelineEntry[]; currentId?: string }) {
@@ -62,10 +47,11 @@ export function Timeline({ entries, currentId }: { entries: TimelineEntry[]; cur
             {/* the rail behind the icons */}
             <span aria-hidden className="absolute left-[19px] top-5 bottom-5 w-0.5 rounded-full bg-gradient-to-b from-slate-200 via-slate-200 to-transparent" />
             {items.map((e) => {
-              const k = KIND[e.kind];
+              const k = kindMeta(e.kind);
               const current = e.id === currentId;
               const name = e.label ?? el.timeline.kinds[e.kind];
               const status = e.status !== undefined && Number.isInteger(e.status) ? el.timeline.actStatus[e.status] : undefined;
+              const fdoc = e.kind === "OFFER" ? offerFindoc(e.findoc, e.id) : undefined;
               return (
                 <li key={e.id} className="relative grid grid-cols-[40px_1fr] gap-3">
                   <span className={`relative z-[1] grid size-10 place-items-center rounded-full ring-4 ring-white ${k.bubble}`}>{k.icon({ size: 19 })}</span>
@@ -96,6 +82,7 @@ export function Timeline({ entries, currentId }: { entries: TimelineEntry[]; cur
                       </div>
                     )}
                     {e.comments && <p className="mt-1.5 whitespace-pre-line break-words text-sm text-slate-700">{e.comments}</p>}
+                    {fdoc && <OfferItemsToggle findoc={fdoc} />}
                   </div>
                 </li>
               );
