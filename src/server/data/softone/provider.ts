@@ -231,12 +231,16 @@ export const softOneProvider: DataProvider = {
       if (!res.id) throw new S1Error("setData PRJC returned no id");
       return { id: String(res.id) };
     },
-    // getData PRJC form _CRM_ key = prjc: header + VOPPOFFS (owner, 2026-11-16: "everything is there")
+    // getData PRJC form _CRM_ key = prjc: header + VOPPOFFS (owner, 2026-11-16: "everything is there");
+    // CCCMTRMARKS names from the bootstrap catalog – a catalog failure only costs the names (shown as #id)
     async detail(id) {
       const cid = await clientId();
       try {
-        const res = await s1.getData(cid, "PRJC", Number(id), undefined, CRM_FORM);
-        return prjcToDetail(res.data ?? {});
+        const [res, catalog] = await Promise.all([
+          s1.getData(cid, "PRJC", Number(id), undefined, CRM_FORM),
+          softOneProvider.stats.machineCatalog().catch(() => ({ categories: [], marks: [], models: [] })),
+        ]);
+        return prjcToDetail(res.data ?? {}, catalog);
       } catch (e) {
         if (e instanceof S1Error && /login|credentials|clientid/i.test(e.message)) redirect("/login?expired=1");
         throw e;

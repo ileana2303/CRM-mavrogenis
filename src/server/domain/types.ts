@@ -213,11 +213,16 @@ export interface ProjectOffer {
   remarks: string;
 }
 
+/** A brand offered in a project (CCCMTRMARK, same list as the equipment «Εταιρεία») */
+export type ProjectMark = Pick<MachineRef, "id" | "name">;
+
 /** One project as getData PRJC (form _CRM_) returns it */
 export interface ProjectDetail extends ProjectSummary {
   doctorId: string;
   salesman: string;
   notes: string;
+  /** PRJC.CCCMTRMARKS – the brands offered, in SoftOne's order */
+  marks: ProjectMark[];
   offers: ProjectOffer[];
 }
 
@@ -269,6 +274,8 @@ export interface NewS1Project {
   /** PRJSTATE id (api.crm/bootstrap prjc.prjState) */
   stateId: string;
   notes: string;
+  /** CCCMTRMARK ids of the brands offered → PRJC.CCCMTRMARKS "3,7,12" */
+  markIds: string[];
 }
 
 /** Selectable (isActive) project states / categories from api.crm/bootstrap prjc */

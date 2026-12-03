@@ -5,6 +5,7 @@
 import { S1Error } from "./client";
 import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferClosed, OfferLine, OfferStatus, Product } from "../../domain/types";
 import { athensToIso, athensToday } from "../../../lib/athens";
+import { marksFromIds } from "./project-marks";
 
 export interface S1CustomerRow {
   trdr: string | number;
@@ -229,8 +230,8 @@ function idName(v: string | undefined): { id?: string; name?: string } {
   return i < 0 ? { id: v } : { id: v.slice(0, i), name: v.slice(i + 1) };
 }
 
-/** getData PRJC (form _CRM_): header PRJC[0] + offers VOPPOFFS (newest first) */
-export function prjcToDetail(data: Record<string, Array<Record<string, string>>>): ProjectDetail | null {
+/** getData PRJC (form _CRM_): header PRJC[0] + offers VOPPOFFS (newest first); brand names from the catalog */
+export function prjcToDetail(data: Record<string, Array<Record<string, string>>>, catalog: MachineCatalog): ProjectDetail | null {
   const h = data.PRJC?.[0];
   if (!h) return null;
   if (!h.PRJC) throw new Error(`getData PRJC: header without PRJC: ${JSON.stringify(h).slice(0, 200)}`);
@@ -259,6 +260,7 @@ export function prjcToDetail(data: Record<string, Array<Record<string, string>>>
     doctorId: String(h.TRDR ?? ""),
     salesman: [h.SALESMAN_PRSNIN_NAME2, h.SALESMAN_PRSNIN_NAME].filter(Boolean).join(" "),
     notes: h.REMARKS ?? "",
+    marks: marksFromIds(h.CCCMTRMARKS, catalog.marks),
     createdAt: s1Date(h.INSDATE),
     updatedAt: s1Date(h.UPDDATE) || s1Date(h.INSDATE),
     offers,
@@ -281,6 +283,7 @@ export function projectToSetData(p: NewS1Project, salesmanId?: string): Record<s
         TRDR: Number(p.doctorId),
         PRJCATEGORY: Number(p.categoryId),
         PRJSTATE: Number(p.stateId),
+        ...(p.markIds.length ? { CCCMTRMARKS: p.markIds.join(",") } : {}),
         ...(p.notes ? { REMARKS: p.notes } : {}),
         ...(salesmanId ? { SALESMAN: Number(salesmanId) } : {}),
       },
