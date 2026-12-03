@@ -24,7 +24,8 @@ export function httpDebugEnabled(label?: string): boolean {
     .some((w) => l.includes(w));
 }
 
-const SECRET_KEYS = /^password$/i;
+/** `old` / `new` are the current and new password in SoftOne's changePassword body. */
+const SECRET_KEYS = /^(password|old|new)$/i;
 
 function redactValue(key: string, value: unknown): unknown {
   if (SECRET_KEYS.test(key) && typeof value === "string") return "***";
