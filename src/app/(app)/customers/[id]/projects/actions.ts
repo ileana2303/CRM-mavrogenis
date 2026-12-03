@@ -151,7 +151,9 @@ export async function createS1ProjectAction(fd: FormData): Promise<ActionResult>
   const stateId = str(fd, "stateId");
   if (!title || !categoryId || !stateId) return { error: el.projects.requiredError };
   try {
-    await createProjectForDoctor({ doctorId, title, categoryId, stateId, notes: str(fd, "notes") }, user);
+    // one `markId` per picked brand (MarkPicker); ids only, no duplicates
+    const markIds = [...new Set(fd.getAll("markId").map(String).filter((v) => /^\d+$/.test(v)))];
+    await createProjectForDoctor({ doctorId, title, categoryId, stateId, notes: str(fd, "notes"), markIds }, user);
   } catch (e) {
     console.error("[projects] create failed", e);
     return { error: e instanceof Error ? e.message : String(e) };

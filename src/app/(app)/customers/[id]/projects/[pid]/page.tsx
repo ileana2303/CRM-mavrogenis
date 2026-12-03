@@ -13,6 +13,7 @@ import { Icon } from "@/components/icons";
 import { SOON } from "@/lib/features";
 import { safeDashboardBackHref } from "@/lib/timeline-search-return";
 import { ComingSoon } from "@/components/coming-soon";
+import { ProjectMarks } from "@/components/project-marks";
 
 export const metadata = { title: el.projects.view };
 
@@ -75,6 +76,7 @@ export default async function ProjectViewPage({
           {row(el.projects.lastOffer, latest ? fmtDate(latest.date) : "—")}
           {row(el.projects.offerValue, latest ? fmtEur(latest.net) : "—")}
         </dl>
+        <ProjectMarks marks={project.marks} />
         {!project.active && (
           <p className="mt-3">
             <Badge tone="gray">{el.projects.inactive}</Badge>
