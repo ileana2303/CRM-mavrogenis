@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { logoutAction } from "@/app/(auth)/login/actions";
 import { ChangePasswordModal } from "./change-password-modal";
@@ -19,6 +19,7 @@ function initials(name: string) {
 export function UserMenu({ name, role, compact = false }: { name: string; role: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const closePassword = useCallback(() => setPasswordOpen(false), []);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -88,7 +89,7 @@ export function UserMenu({ name, role, compact = false }: { name: string; role: 
       )}
 
       {/* outside the dropdown: closing the menu must not unmount the modal */}
-      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+      <ChangePasswordModal open={passwordOpen} onClose={closePassword} />
     </div>
   );
 }

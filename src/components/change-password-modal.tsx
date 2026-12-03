@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { el } from "@/lib/i18n/el";
 import { changePasswordAction, type ChangePasswordState } from "@/app/(auth)/login/change-password-action";
 import { Modal } from "./modal";
 import { Field, Notice } from "./ui";
+
+const CLOSE_AFTER_MS = 1500;
 
 /** «Αλλαγή κωδικού» from the user menu. The form mounts only while open, so every opening starts empty. */
 export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -18,13 +20,17 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
 function ChangePasswordForm({ onClose }: { onClose: () => void }) {
   const [state, action, pending] = useActionState<ChangePasswordState, FormData>(changePasswordAction, {});
 
+  // success: show the message, then close by itself
+  useEffect(() => {
+    if (!state.done) return;
+    const t = setTimeout(onClose, CLOSE_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [state.done, onClose]);
+
   if (state.done) {
     return (
-      <div className="flex flex-col gap-4 px-5 pb-5 pt-2">
+      <div className="px-5 pb-5 pt-2">
         <Notice tone="green">{el.password.done}</Notice>
-        <button type="button" className="btn-primary w-full" onClick={onClose}>
-          {el.password.close}
-        </button>
       </div>
     );
   }
