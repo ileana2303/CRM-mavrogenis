@@ -1,6 +1,6 @@
 /**
- * The password-reset email: subject, HTML and plain-text body. Pure — no sending here; once SMTP is wired,
- * password-reset-service › sendResetEmail sends what this returns (not used yet). Email HTML = tables + inline styles,
+ * The password-reset email: subject + HTML body. Pure — no sending here; password-reset-service › sendResetEmail
+ * sends it through Microsoft 365 (graph-mail.ts). Email HTML = tables + inline styles,
  * because email clients (Outlook, Gmail) ignore most CSS.
  */
 
@@ -10,7 +10,6 @@ const COPY = {
   title: "Επαναφορά κωδικού",
   intro: "Λάβαμε αίτημα για επαναφορά του κωδικού σας στο CRM Πωλητών.",
   pressButton: "Πατήστε το κουμπί για να ορίσετε νέο κωδικό.",
-  openLink: "Ανοίξτε τον παρακάτω σύνδεσμο για να ορίσετε νέο κωδικό:", // plain-text version: no button there
   button: "Ορισμός νέου κωδικού",
   fallback: "Αν το κουμπί δεν λειτουργεί, αντιγράψτε αυτόν τον σύνδεσμο στον browser σας:",
   validity: "Ο σύνδεσμος μπορεί να χρησιμοποιηθεί μόνο μία φορά.",
@@ -21,7 +20,7 @@ const COPY = {
 const C = { bg: "#eef3f9", card: "#ffffff", text: "#15223b", muted: "#5b6b85", line: "#dfe6ef", brand: "#0b5fa5" };
 const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
-export type ResetEmail = { subject: string; html: string; text: string };
+export type ResetEmail = { subject: string; html: string };
 
 /** `link` = the full /reset?cid=… URL; `assetBase` = absolute app URL the logo is loaded from. */
 export function buildResetEmail({ link, assetBase }: { link: string; assetBase: string }): ResetEmail {
@@ -61,8 +60,7 @@ export function buildResetEmail({ link, assetBase }: { link: string; assetBase: 
 </body>
 </html>`;
 
-  const text = [COPY.title, "", `${COPY.intro} ${COPY.openLink}`, "", link,"", COPY.validity, COPY.ignore, "", "—", COPY.footer].join("\n");
-  return { subject: COPY.subject, html, text };
+  return { subject: COPY.subject, html };
 }
 
 function escapeHtml(s: string): string {
