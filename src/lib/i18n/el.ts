@@ -523,13 +523,14 @@ export const el = {
   },
   timeline: {
     title: "Χρονολόγιο",
+    remarks: "Παρατηρήσεις",
     today: "Σήμερα",
     yesterday: "Χθες",
     current: "Αυτή",
     empty: "Δεν υπάρχουν ενέργειες ακόμη.",
     error: "Το SoftOne δεν επέστρεψε το χρονολόγιο",
-    showItems: "Ανάλυση ειδών",
-    hideItems: "Απόκρυψη ειδών",
+    showItems: "Προβολή λεπτομερειών",
+    hideItems: "Απόκρυψη λεπτομερειών",
     itemsLoadError: "Δεν φορτώθηκαν τα είδη της προσφοράς",
     amountBasis: { NET: "Καθαρή αξία", TOTAL: "Σύνολο" },
     kinds: {

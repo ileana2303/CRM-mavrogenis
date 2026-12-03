@@ -403,8 +403,13 @@ export interface TimelineEntry {
   code: string;
   /** ACTSTATUS 0–6 (action timeline only) */
   status?: number;
+  crmStatus?: string;
+  crmStatusName?: string;
+  salesmanName?: string;
   /** ISO instant (Athens wall-clock converted) */
   at: string;
+  fromDate?: string;
+  finalDate?: string;
   comments: string;
   /** document amount (offers) */
   amount?: number;

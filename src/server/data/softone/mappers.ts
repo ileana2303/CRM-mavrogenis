@@ -615,7 +615,8 @@ export function rowToTimelineEntry(r: S1TimelineRow): TimelineEntry {
  * Row of the document timelines (checked 2026-11-19), column case differs, pickCol ignores it:
  *   api.crm.projects/getTimeline {prjc}  → { unit: "crm" | "emporiko", id, soredir, sosource, trndate, code, comments?, amnt, fprms, image }
  *   api.crm.customers/getTimeline {trdr} → { OBJTYPE: "1" document | "2" action, ID, SOREDIR, SOSOURCE, TFPRMS, TRNDATE, CODE,
- *                                            COMMENTS?, AMNT, FPRMS, IMAGE, REDIR, COMPANY }
+ *                                            COMMENTS?, AMNT, FPRMS, IMAGE, REDIR, COMPANY, CCCCRMSTATUS?, CCCCRMSTATUSNAME?,
+ *                                            SALESMANNAME?, FROMDATE?, FINALDATE? }
  * SOREDIR on actions: 1 call, 2 meeting, 3 task, 4 email (0 = plain SOACTION → OTHER). Commercial rows (unit emporiko / OBJTYPE 1) = offers.
  * fprms (SoftOne's type name) is shown as is.
  */
@@ -634,7 +635,12 @@ export function rowToDocTimelineEntry(r: S1TimelineRow, amountBasis: "NET" | "TO
     kind,
     label: pickCol(r, "fprms"),
     code: pickCol(r, "code") ?? "",
+    crmStatus: pickCol(r, "ccccrmstatus"),
+    crmStatusName: pickCol(r, "ccccrmstatusname"),
+    salesmanName: pickCol(r, "salesmanname"),
     at,
+    fromDate: s1DateTimeToIso(pickCol(r, "fromdate")),
+    finalDate: s1DateTimeToIso(pickCol(r, "finaldate")),
     comments: pickCol(r, "comments") ?? "",
     ...(commercial ? { findoc: id } : {}),
     ...(Number.isFinite(amount) && amount !== 0 ? { amount, amountBasis } : {}),
