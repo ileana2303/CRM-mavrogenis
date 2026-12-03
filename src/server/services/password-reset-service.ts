@@ -1,12 +1,14 @@
+import { after } from "next/server";
 import { s1 } from "../data/softone/provider";
 import { S1Error } from "../data/softone/client";
+import { buildResetEmail } from "../email/reset-email";
+import { graphConfig, sendMail } from "../email/graph-mail";
 
 /**
  * Forgot-password flow.
  *   1. `mintResetClientId` — SoftOne `api.crm/getResetToken` (email → a server-minted reset token; the key never
- *      leaves SoftOne). WIRED.
- *   2. `sendResetEmail`    — SMTP: email the reset link. NOT WIRED yet — for now it only logs the link (server
- *      console) so the flow can be tested until the SMTP transport is connected.
+ *      leaves SoftOne).
+ *   2. `sendResetEmail`    — emails the reset link through Microsoft 365 (Graph), after the response is sent.
  * The token is minted server-side; the app only ever consumes it (see HANDOFF.md).
  */
 
@@ -28,24 +30,41 @@ async function mintResetClientId(email: string): Promise<string | null> {
 }
 
 /**
- * SEAM 2 — SMTP pending. For now it just logs the reset link to the server console so the flow can be tested
- * end to end; swap this body for the real transport once SMTP is connected. TEST-ONLY: the link carries a live
- * reset token — do not leave this logging in production.
+ * SEAM 2 — send the reset email. Never throws: it runs after the response, so a failure is only logged (without
+ * the link — it carries a live reset token). Local dev without the MS_* settings logs the link instead, so the
+ * flow stays testable; production never does. Production also refuses to send when APP_BASE_URL is not https.
  */
-async function sendResetEmail(email: string, link: string): Promise<void> {
-  console.log(`[password-reset] reset link for ${email}: ${link}`);
+async function sendResetEmail(email: string, link: string, base: string): Promise<void> {
+  const cfg = graphConfig();
+  if (!cfg) {
+    if (process.env.NODE_ENV !== "production") console.log(`[password-reset] DEV (no MS_* settings) — link for ${email}: ${link}`);
+    else console.error("[password-reset] mail not configured (MS_TENANT_ID / MS_CLIENT_ID / MS_CLIENT_SECRET / MAIL_FROM)");
+    return;
+  }
+  if (process.env.NODE_ENV === "production" && !base.startsWith("https://")) {
+    // without it the button and the logo in the email are broken — better no email than a useless one
+    console.error(`[password-reset] APP_BASE_URL must start with https:// (got "${base}") — email not sent`);
+    return;
+  }
+  try {
+    const { subject, html } = buildResetEmail({ link, assetBase: base });
+    await sendMail(cfg, { to: email, subject, html });
+  } catch (e) {
+    console.error(`[password-reset] sending to ${email} failed:`, e instanceof Error ? e.message : e);
+  }
 }
 
 /**
- * Step 1–2: look the email up and, if it matches an account, email a reset link.
- * Once wired this must stay quiet about unknown emails (anti-enumeration): the caller shows the same message either way.
+ * Step 1–2: look the email up and, if it matches an account, email a reset link. Quiet about unknown emails
+ * (anti-enumeration): the caller shows the same message either way, and the mail goes out after the response
+ * (`after`) so known and unknown emails also answer in the same time.
  */
 export async function requestPasswordReset(email: string): Promise<void> {
   const clientID = await mintResetClientId(email);
   if (!clientID) return; // unknown email → say nothing
   const base = process.env.APP_BASE_URL ?? "";
   const link = `${base}${RESET_PATH}?cid=${encodeURIComponent(clientID)}`;
-  await sendResetEmail(email, link);
+  after(() => sendResetEmail(email, link, base));
 }
 
 /**

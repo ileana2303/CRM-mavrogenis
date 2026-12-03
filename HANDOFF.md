@@ -19,7 +19,7 @@ where he decided so (below).
 |---|---|---|
 | Login, roles | `/login` | `login` + `authenticate`, `api.crm/me`, `api.crm/users` |
 | Αλλαγή κωδικού | user menu (top bar) → modal | `changePassword {clientID, old, new, appID}`, then `login` + `authenticate` again with the new password (new cookie) |
-| Επαναφορά κωδικού (forgot) | `/login` → `/forgot` (email) → email link → `/reset` | `api.crm/getResetToken {email}` → `api.crm/challengeResetToken {clientID}` → `changePassword` without `old`. SMTP not wired yet (link is logged) — see below |
+| Επαναφορά κωδικού (forgot) | `/login` → `/forgot` (email) → email link → `/reset` | `api.crm/getResetToken {email}` → `api.crm/challengeResetToken {clientID}` → `changePassword` without `old`. Email via Microsoft 365 Graph (needs the MS_* settings) — see below |
 | Αναφορά Ημέρας | `/dashboard` | `api.crm/dashboard {prsn, fromDate, finalDate}` |
 | Πελάτες (doctors) | search, card, create / edit | `api.crm.customers/list`, `/getData`; `setData CUSTOMER` form `_CRM_` (header delta only) |
 | Νοσοκομεία | searchable picker on the doctor form | list `api.crm/hospitals` (TRDR rows); links = detail `CCCTRDTRDR {TRDREL, LINENUM}` |
@@ -83,10 +83,10 @@ it the app logs in again in the background with `session.username` + the new pas
 that re-login fails, the cookie is cleared and the user lands on `/login?changed=1` («Ο κωδικός άλλαξε…»). A SoftOne
 refusal (wrong current password) shows inside the modal, never as the «expired» redirect.
 
-**Forgot password — works end to end except SMTP (the link is logged).** The app never mints a clientID: the reset
-clientID is minted **server-side** by `api.crm/getResetToken` (the encoder, with the signing key, must stay in SoftOne — never in
-this app). Flow: `/login` «Ξέχασα τον κωδικό μου» → `/forgot` (email) → `requestPasswordReset` → *(endpoint)* mint
-reset clientID → *(SMTP)* email a link `/reset?cid=<clientID>` → `/reset` **validates the token** then sets new +
+**Forgot password — built end to end; the email goes out once the Microsoft 365 settings (MS_*) are set.**
+The app never mints a clientID: the reset clientID is minted **server-side** by `api.crm/getResetToken` (the encoder,
+with the signing key, must stay in SoftOne — never in this app). Flow: `/login` «Ξέχασα τον κωδικό μου» → `/forgot` (email) → `requestPasswordReset` → *(endpoint)* mint
+reset clientID → *(Microsoft 365)* email a link `/reset?cid=<clientID>` → `/reset` **validates the token** then sets new +
 confirm → `s1.resetPassword(clientID, new)` (`changePassword` **without** `old`) → `/login?changed=1`.
 - Built: the `/forgot` page/form/action, the `/reset?cid=…` page/form/action, `password-reset-service.ts`,
   `client.getResetToken` / `challengeResetToken` / `resetPassword`, `/forgot` + `/reset` made public in
@@ -101,13 +101,17 @@ confirm → `s1.resetPassword(clientID, new)` (`changePassword` **without** `old
 - **Token challenge WIRED:** on landing, `isResetTokenValid(cid)` → `s1.challengeResetToken(cid)` →
   `POST /JS/api.crm/challengeResetToken { clientID }` (**only** the token). `success:false` or any S1Error → invalid →
   broken-link screen; only `success:true` renders the form. A transport outage propagates (not misread as broken).
-- **Seam 2 — SMTP pending, logs for now:** `sendResetEmail(email, link)` currently just `console.log`s the reset link
-  (server console) so the flow is testable; no mail goes out. Decided: the **CRM** sends the mail (SMTP, nodemailer) —
-  swap the stub body and add the transport when ready. Because the stub logs instead of throwing, `/forgot` already
-  shows the same generic success for known and unknown emails (no enumeration gap). **TEST-ONLY:** the logged link
-  carries a live reset token — remove the logging before production.
-- **To test now:** set `APP_BASE_URL` (e.g. `http://localhost:3000`), submit a real email at `/forgot`, copy the
-  `[password-reset]` link from the server console, open it, set a new password → lands on `/login?changed=1`.
+- **Seam 2 — email via Microsoft 365:** `sendResetEmail` builds `server/email/reset-email.ts` and sends it with
+  Microsoft Graph `sendMail` (`server/email/graph-mail.ts`) as `MAIL_FROM`. Not SMTP: Microsoft switches SMTP basic
+  auth off by default at the end of December 2026. Auth = Entra ID app registration, **application** permission
+  `Mail.Send` (admin consent), limited to that one mailbox (Exchange RBAC for Applications); env `MS_TENANT_ID`,
+  `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MAIL_FROM`. The client secret **expires** (max 24 months) — renew it in time.
+  The send runs **after the response** (`after()`), so known and unknown emails answer the same and in the same time;
+  a failure is only logged, **without** the link (it carries a live reset token). In production, an `APP_BASE_URL`
+  without `https://` blocks the send (logged), because the link and logo would be broken.
+- **To test locally:** without the `MS_*` settings, dev (never production) logs the link instead: set `APP_BASE_URL`
+  (e.g. `http://localhost:3000`), submit a real email at `/forgot`, copy the `[password-reset] DEV` link from the
+  server console, open it, set a new password → lands on `/login?changed=1`.
 - **Open design point:** a clientID in an email link is a full SoftOne bearer token. Prefer the endpoint return a
   single-use, short-lived, reset-only token that `/reset` exchanges — Panagiotis's call (open item 14).
 
@@ -140,10 +144,9 @@ Needs a decision or a SoftOne change from Panagiotis:
     (`setSignature` takes only the PNG and the signer name), and the signature file does not record which app user
     saved it. The screen therefore shows date + signer only. GDPR record: add `channels` to `setSignature` (+ getData)
     or four fields on the customer.
-13. **Forgot password — SMTP** (see the «Forgot password» note above). Everything else works; `sendResetEmail` only
-    logs the link. Needs: the `SMTP_*` values in `.env.local` (see `.env.example`), a real `APP_BASE_URL` with
-    `https://`, and the email subject/body. When wiring: remove the token logging and send in the background so known
-    and unknown emails answer in the same time.
+13. **Forgot password — Microsoft 365 setup** (see the «Forgot password» note above). The code is done; needs IT to
+    create the sending mailbox + Entra ID app (Mail.Send, limited to that mailbox) and the `MS_*` / `MAIL_FROM` values
+    in Vercel, plus `APP_BASE_URL` with `https://`. Then a real end-to-end test.
 14. **Reset-link token type** — the email link should carry a single-use, short-lived, reset-only token, not a live
     clientID (a clientID is a full SoftOne bearer token and email links leak). Depends on what the reset endpoint mints.
 

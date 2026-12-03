@@ -14,8 +14,8 @@ export async function forgotPasswordAction(_prev: ForgotState, formData: FormDat
   try {
     await requestPasswordReset(email);
   } catch (e) {
-    // While the endpoint/SMTP are stubbed this surfaces the reason in dev; once wired, unknown emails resolve
-    // silently and only a real outage lands here.
+    // Unknown emails resolve silently and the email goes out after the response, so only a SoftOne outage lands
+    // here (the reason is shown in dev only).
     return { error: "unavailable", detail: process.env.NODE_ENV === "development" ? (e instanceof Error ? e.message : String(e)) : undefined };
   }
   return { done: true };
