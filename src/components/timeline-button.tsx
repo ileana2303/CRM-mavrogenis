@@ -7,7 +7,9 @@ import type { TimelineEntry } from "@/server/domain/types";
 import { Modal } from "./modal";
 import { Empty } from "./ui";
 
-const Timeline = dynamic(() => import("./timeline").then((m) => m.Timeline), { loading: () => <TimelineSkeleton /> });
+const Timeline = dynamic(() => import("./timeline").then((m) => m.Timeline), {
+  loading: () => <TimelineSkeleton />,
+});
 
 export type TimelineResult = { entries: TimelineEntry[] } | { error: string };
 
@@ -49,12 +51,20 @@ export function TimelineButton({
       <button type="button" onClick={show} title={label} className={className}>
         {children}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={title} width="40rem">
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        width="55rem"
+      >
         <div className="overflow-y-auto px-5 pb-6 pt-2 text-left">
           {pending || !result ? (
             <TimelineSkeleton />
           ) : "error" in result ? (
-            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+            <div
+              role="alert"
+              className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+            >
               <p className="font-semibold">{el.timeline.error}</p>
               <p className="mt-0.5 break-words">{result.error}</p>
             </div>
