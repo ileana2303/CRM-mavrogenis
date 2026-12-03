@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { el } from "@/lib/i18n/el";
 import { Field, Notice } from "@/components/ui";
+import { PasswordInput } from "@/components/password-input";
 import { resetPasswordAction, type ResetState } from "./actions";
 
 /** Set-a-new-password form reached from the email link. `cid` is the link's token, forwarded untouched. */
@@ -17,10 +18,10 @@ export function ResetForm({ cid }: { cid: string }) {
       <h1 className="text-xl font-bold text-brand-800">{el.reset.title}</h1>
       <p className="text-sm text-[var(--muted)]">{el.reset.intro}</p>
       <Field label={el.reset.next}>
-        <input name="next" type="password" className="input" autoComplete="new-password" required />
+        <PasswordInput name="next" autoComplete="new-password" required />
       </Field>
       <Field label={el.reset.confirm}>
-        <input name="confirm" type="password" className="input" autoComplete="new-password" required />
+        <PasswordInput name="confirm" autoComplete="new-password" required />
       </Field>
       {message && (
         <Notice tone="red">

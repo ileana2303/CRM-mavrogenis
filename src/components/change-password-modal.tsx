@@ -5,6 +5,7 @@ import { el } from "@/lib/i18n/el";
 import { changePasswordAction, type ChangePasswordState } from "@/app/(auth)/login/change-password-action";
 import { Modal } from "./modal";
 import { Field, Notice } from "./ui";
+import { PasswordInput } from "./password-input";
 
 const CLOSE_AFTER_MS = 1500;
 
@@ -39,13 +40,13 @@ function ChangePasswordForm({ onClose }: { onClose: () => void }) {
   return (
     <form action={action} className="flex flex-col gap-4 px-5 pb-5 pt-2">
       <Field label={el.password.current}>
-        <input name="current" type="password" className="input" autoComplete="current-password" required />
+        <PasswordInput name="current" autoComplete="current-password" required />
       </Field>
       <Field label={el.password.next}>
-        <input name="next" type="password" className="input" autoComplete="new-password" required />
+        <PasswordInput name="next" autoComplete="new-password" required />
       </Field>
       <Field label={el.password.confirm}>
-        <input name="confirm" type="password" className="input" autoComplete="new-password" required />
+        <PasswordInput name="confirm" autoComplete="new-password" required />
       </Field>
       {message && (
         <Notice tone="red">
