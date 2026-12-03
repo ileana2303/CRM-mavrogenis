@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BackLink, DoctorLine, Field, PageTitle } from "@/components/ui";
 import { ActionForm } from "@/components/action-form";
 import { el } from "@/lib/i18n/el";
+import { DictationTextarea } from "@/components/dictation-textarea";
 import { Select } from "@/components/select";
 import { doctorFullName, getDoctor } from "@/server/services/customer-service";
 import { projectLookups } from "@/server/services/project-service";
@@ -57,7 +58,7 @@ export default async function NewProjectPage({ params }: { params: Promise<{ id:
           <Select name="stateId" defaultValue={firstState} options={lookups.states.map((s) => ({ value: s.id, label: s.name }))} />
         </Field>
         <Field label={el.projects.notesField} className="sm:col-span-2">
-          <textarea name="notes" className="input" rows={3} placeholder={el.projects.notesPlaceholder} />
+          <DictationTextarea name="notes" rows={4} placeholder={el.projects.notesPlaceholder} />
         </Field>
       </div>
     </ActionForm>
