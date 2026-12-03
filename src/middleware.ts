@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/server/auth/jwt";
 import { LAST_DOCTOR_COOKIE } from "@/lib/constants";
 
-const PUBLIC = ["/login", "/manifest.webmanifest", "/sw.js", "/icons", "/offline"];
+const PUBLIC = ["/login", "/forgot", "/reset", "/manifest.webmanifest", "/sw.js", "/icons", "/offline"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

@@ -130,6 +130,33 @@ export class S1Client {
     return { clientID: auth.clientID, info };
   }
 
+  /** Standard changePassword for the logged-in web user. `appID` as in the owner's spec (`appid` is added too). */
+  changePassword(clientID: string, oldPassword: string, newPassword: string) {
+    return this.service("changePassword", { clientID, old: oldPassword, new: newPassword, appID: this.cfg.appId });
+  }
+
+  /**
+   * Forgot-password step 1: ask SoftOne to mint a reset token from an email. No clientID — the user is logged out;
+   * the only parameter is the email (the signing key stays in SoftOne). Reply is flat (not the JS `data` envelope):
+   * `{ success: true, clientID }` or `{ success: false, error }` — the failure makes `post` throw an S1Error.
+   */
+  getResetToken(email: string) {
+    return this.post<{ success: boolean; clientID?: string; error?: string }>("/JS/api.crm/getResetToken", { email });
+  }
+
+  /**
+   * Forgot-password step 2 (on landing at `/reset`): check a reset token is still valid. Only the token is sent
+   * (no session, no email). SoftOne answers `success:true` (valid) or `success:false` — the latter makes `post` throw.
+   */
+  challengeResetToken(clientID: string) {
+    return this.post<{ success: boolean; error?: string }>("/JS/api.crm/challengeResetToken", { clientID });
+  }
+
+  /** Forgot-password step 3: set a new password with a server-minted clientID and no current password. */
+  resetPassword(clientID: string, newPassword: string) {
+    return this.service("changePassword", { clientID, new: newPassword, appID: this.cfg.appId });
+  }
+
   /** Ask SoftOne to reload JS scripts after editing them. */
   async refreshScripts() {
     await fetch(`${this.cfg.url}?refresh`, { cache: "no-store" });
