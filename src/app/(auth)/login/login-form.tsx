@@ -6,7 +6,7 @@ import { Icon } from "@/components/icons";
 import { Field, Notice } from "@/components/ui";
 import { loginAction, type LoginState } from "./actions";
 
-export function LoginForm({ next, expired }: { next?: string; expired?: boolean }) {
+export function LoginForm({ next, expired, passwordChanged }: { next?: string; expired?: boolean; passwordChanged?: boolean }) {
   const [showPassword, setShowPassword] = useState(false);
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, {});
   const message = state.error === "invalid" ? el.login.error : state.error === "no_role" ? el.login.noRole : state.error === "unavailable" ? el.login.unavailable : null;
@@ -15,6 +15,7 @@ export function LoginForm({ next, expired }: { next?: string; expired?: boolean 
       <h1 className="text-xl font-bold text-brand-800">{el.login.title}</h1>
       {next && <input type="hidden" name="next" value={next} />}
       {expired && <Notice tone="amber">{el.login.expired}</Notice>}
+      {passwordChanged && <Notice tone="green">{el.login.passwordChanged}</Notice>}
       <Field label={el.login.username}>
         <input name="username" className="input" autoComplete="username" autoCapitalize="none" required placeholder="SoftOne username" />
       </Field>

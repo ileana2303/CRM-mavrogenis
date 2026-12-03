@@ -110,6 +110,12 @@ export const Icon = {
       <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" />
     </I>
   ),
+  key: (p: P) => (
+    <I {...p}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m10.8 12.2 8.7-8.7M16 7l2.5 2.5M13.5 9.5 16 12" />
+    </I>
+  ),
   chevronsLeft: (p: P) => (
     <I {...p}>
       <path d="m11 17-5-5 5-5M18 17l-5-5 5-5" />

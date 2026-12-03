@@ -5,13 +5,13 @@ import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Σύνδεση" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; expired?: string }> }) {
-  const { next, expired } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; expired?: string; changed?: string }> }) {
+  const { next, expired, changed } = await searchParams;
   const session = await getSession();
   if (session && !expired) redirect(homeFor(session.role));
   return (
     <PublicShell>
-      <LoginForm next={next} expired={!!expired} />
+      <LoginForm next={next} expired={!!expired} passwordChanged={!!changed} />
     </PublicShell>
   );
 }

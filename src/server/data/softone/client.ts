@@ -130,6 +130,11 @@ export class S1Client {
     return { clientID: auth.clientID, info };
   }
 
+  /** Standard changePassword for the logged-in web user. `appID` as in the owner's spec (`appid` is added too). */
+  changePassword(clientID: string, oldPassword: string, newPassword: string) {
+    return this.service("changePassword", { clientID, old: oldPassword, new: newPassword, appID: this.cfg.appId });
+  }
+
   /** Ask SoftOne to reload JS scripts after editing them. */
   async refreshScripts() {
     await fetch(`${this.cfg.url}?refresh`, { cache: "no-store" });

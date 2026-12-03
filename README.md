@@ -32,7 +32,7 @@ Installability requires HTTPS or the production build.
 ```
 src/
   app/                       Next.js 15 App Router (Server Components + Server Actions)
-    (auth)/login             username/password → signed httpOnly cookie (jose HS256)
+    (auth)/login             username/password → signed httpOnly cookie (jose HS256); change-password action
     (app)/                   authenticated shell: header, bottom nav (mobile) / sidebar (tablet+)
       dashboard              Αναφορά Ημέρας
       customers              search → results → doctor form → consent → hub + 7 tabs
@@ -70,6 +70,7 @@ is historical). Implemented today in `src/server/data/softone/provider.ts`:
 | CRM | SoftOne |
 |---|---|
 | login / role / users | `login` + `authenticate`, `api.crm/me`, `api.crm/users` |
+| change password (user menu) | `changePassword`, then `login` + `authenticate` with the new password |
 | Αναφορά Ημέρας | `api.crm/dashboard` |
 | customers (search, read, create, update) | `api.crm.customers/list`, `/getData`; `setData CUSTOMER` form `_CRM_` |
 | hospitals | `api.crm/hospitals` (TRDR rows); links `CCCTRDTRDR {TRDREL, LINENUM}` |

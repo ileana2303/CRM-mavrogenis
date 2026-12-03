@@ -18,6 +18,7 @@ where he decided so (below).
 | Area | Screens | SoftOne |
 |---|---|---|
 | Login, roles | `/login` | `login` + `authenticate`, `api.crm/me`, `api.crm/users` |
+| Αλλαγή κωδικού | user menu (top bar) → modal | `changePassword {clientID, old, new, appID}`, then `login` + `authenticate` again with the new password (new cookie) |
 | Αναφορά Ημέρας | `/dashboard` | `api.crm/dashboard {prsn, fromDate, finalDate}` |
 | Πελάτες (doctors) | search, card, create / edit | `api.crm.customers/list`, `/getData`; `setData CUSTOMER` form `_CRM_` (header delta only) |
 | Νοσοκομεία | searchable picker on the doctor form | list `api.crm/hospitals` (TRDR rows); links = detail `CCCTRDTRDR {TRDREL, LINENUM}` |
@@ -74,6 +75,12 @@ list: use the `placeholder` prop for an empty field.
 **`<label>` trap** — a `Field` is a `<label>`: a click anywhere inside it is forwarded to the first control in it. That
 made the modal reopen after a choice and the signature wipe itself (the click after a stroke hit «Καθαρισμός»). Keep
 modals portalled, and do not put a canvas / several buttons inside a `Field` — use a `<div>` with a `.label` span.
+
+**Password change** — `src/components/user-menu.tsx` → `change-password-modal.tsx` → `changePasswordAction`
+(`src/app/(auth)/login/change-password-action.ts`) → `src/server/services/password-service.ts`. After SoftOne accepts
+it the app logs in again in the background with `session.username` + the new password and replaces the cookie. If
+that re-login fails, the cookie is cleared and the user lands on `/login?changed=1` («Ο κωδικός άλλαξε…»). A SoftOne
+refusal (wrong current password) shows inside the modal, never as the «expired» redirect.
 
 **Errors** — forms that write to SoftOne use `ActionForm` (`src/components/action-form.tsx`): the action returns
 `{ error }`, the message shows as an alert and the form keeps what was typed. Never let a SoftOne refusal throw into

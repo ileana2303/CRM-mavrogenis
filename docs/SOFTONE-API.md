@@ -33,6 +33,12 @@ screen shows «Σύντομα διαθέσιμο» (`src/lib/features.ts`). Stat
 Auth: standard `login` (`appid: 1306`) + `authenticate` (`COMPANY 1001`, `BRANCH 1000`, **`REFID` from the login
 response `objs[0].REFID`** — it differs per user). The CRM keeps the clientID in its session cookie.
 
+**Change password** (user menu → «Αλλαγή κωδικού»): standard service
+`POST /s1services { "service": "changePassword", "clientID": "<session clientID>", "old": "…", "new": "…", "appID": 1306 }`
+(the client also sends `appid`). On success the CRM runs `login` + `authenticate` again with the new password and stores
+the new clientID in the cookie. **Not yet verified against the live server** — the error text for a wrong current
+password is shown to the user as SoftOne returns it.
+
 | fn | params | returns |
 |---|---|---|
 | `me` ✔ | — | `{ success, role (1 Πωλητής / 2 Manager / 3 Υποστήριξη), prsn, name }` — PRSN is the salesman identity (TRDR.SALESMAN points to it) |
