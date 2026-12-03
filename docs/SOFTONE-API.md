@@ -116,8 +116,8 @@ only date + signer and does not show channels (it used to show them all as «Ό�
 | step | call |
 |---|---|
 | list (per doctor) | `api.crm.customers/projects {trdr, page, pageSize}` → `{ totalCount, data: [{ prjc, code, name, isActive, prjState, prjCategory, insDate, updDate }] }`; the CRM pages until `totalCount`; empty prjState / prjCategory are left out of the row |
-| one project | standard `getData` object `PRJC`, `form: "_CRM_"`, `key: <prjc>` → `PRJC[0]` (CODE, NAME, TRDR, PRJCATEGORY "1001\|Replacement", PRJSTATE "1000\|Ενδιαφέρον", SALESMAN + `SALESMAN_PRSNIN_NAME/NAME2`, REMARKS, ISACTIVE, INSDATE, UPDDATE) and `VOPPOFFS` (the project's offers: FINDOC, FINCODE, SERIES, TFPRMS, TRNDATE, LNETAMNT, APPRV, ISCANCEL, REMARKS) |
-| new project | `setData` object `PRJC`, `form: "_CRM_"`: `{ "PRJC": [{ "CODE": "0*", "PRJCRM": 2, "NAME", "TRDR", "PRJCATEGORY", "PRJSTATE", "REMARKS"?, "SALESMAN": <session PRSN> }] }` |
+| one project | standard `getData` object `PRJC`, `form: "_CRM_"`, `key: <prjc>` → `PRJC[0]` (CODE, NAME, TRDR, PRJCATEGORY "1001\|Replacement", PRJSTATE "1000\|Ενδιαφέρον", SALESMAN + `SALESMAN_PRSNIN_NAME/NAME2`, REMARKS, ISACTIVE, INSDATE, UPDDATE, CCCMTRMARKS = the brands offered: CCCMTRMARK ids comma-separated, e.g. "3,7,12", names from bootstrap `machine.marks`) and `VOPPOFFS` (the project's offers: FINDOC, FINCODE, SERIES, TFPRMS, TRNDATE, LNETAMNT, APPRV, ISCANCEL, REMARKS) |
+| new project | `setData` object `PRJC`, `form: "_CRM_"`: `{ "PRJC": [{ "CODE": "0*", "PRJCRM": 2, "NAME", "TRDR", "PRJCATEGORY", "PRJSTATE", "CCCMTRMARKS"?: "3,7,12", "REMARKS"?, "SALESMAN": <session PRSN> }] }` — CCCMTRMARKS sent only when brands are picked (verified 2026-12-03: stored and read back by getData) |
 | stage change | `setData` `PRJC`, `key: <prjc>`, `form: "_CRM_"`, `{ "PRJC": [{ "PRJSTATE": <id> }] }` (header delta only) |
 
 Rules (verified): `CODE "0*"` — plain `"*"` is refused («Δεν έχετε συμπληρώσει το πεδίο 'Κωδικός'»). **`PRJCRM` must come
