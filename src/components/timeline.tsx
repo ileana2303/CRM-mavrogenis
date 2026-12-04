@@ -26,13 +26,13 @@ function dayLabel(day: string, sample: string): string {
   return dayFmt.format(new Date(sample));
 }
 
-function TimelineDate({ label, at }: { label: string; at: string }) {
+function TimelineDate({ label, at, className }: { label: string; at: string; className: string }) {
   return (
-    <div className="min-w-0 grow basis-24 sm:basis-28">
-      <dt className="text-xs font-medium text-[var(--muted)]">{label}</dt>
+    <div className={`row-start-1 min-w-0 ${className}`}>
+      <dt className="text-[10px] font-medium text-[var(--muted)] sm:text-xs">{label}</dt>
       <dd className="mt-0.5">
         <time dateTime={at} className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
-          <span className="text-[var(--muted)]">{fmtDate(at)}</span>
+          <span className="min-w-0 break-words text-[10px] text-[var(--muted)] sm:text-sm">{fmtDate(at)}</span>
           <span className="font-semibold text-slate-900">{fmtTime(at)}</span>
         </time>
       </dd>
@@ -69,6 +69,7 @@ export function Timeline({ entries, currentId }: { entries: TimelineEntry[]; cur
               const crmStatus = e.crmStatusName && e.crmStatus && e.crmStatusName !== e.crmStatus
                 ? `${e.crmStatusName} (${e.crmStatus})`
                 : e.crmStatusName ?? e.crmStatus;
+              const hasPrimaryDetails = e.salesmanName || e.fromDate || e.finalDate;
               const fdoc = e.kind === "OFFER" ? offerFindoc(e.findoc, e.id) : undefined;
               return (
                 <li key={e.id} className="relative grid grid-cols-[40px_minmax(0,1fr)] gap-3">
@@ -86,38 +87,37 @@ export function Timeline({ entries, currentId }: { entries: TimelineEntry[]; cur
                         {status && (
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_TONE[e.status!] ?? "bg-slate-50 text-slate-600 ring-slate-200"}`}>{status}</span>
                         )}
+                        {crmStatus && (
+                          <span className="min-w-0 break-words rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-200">
+                            {crmStatus}
+                          </span>
+                        )}
                       </div>
                       <time dateTime={e.at} title={fmtDateTime(e.at)} className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium tabular-nums text-slate-600">
                         {fmtTime(e.at)}
                       </time>
                     </div>
-                    {(crmStatus || e.salesmanName || e.fromDate || e.finalDate || e.amount !== undefined || e.comments) && (
-                      <dl className="mt-3 flex flex-wrap gap-x-3 gap-y-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-900 sm:gap-x-4">
-                        {crmStatus && (
-                          <div className="min-w-0 grow basis-24 sm:basis-28">
-                            <dt className="text-xs font-medium text-[var(--muted)]">{el.timelineSearch.status}</dt>
-                            <dd className="mt-0.5 break-words font-medium">{crmStatus}</dd>
-                          </div>
-                        )}
+                    {(hasPrimaryDetails || e.amount !== undefined || e.comments) && (
+                      <dl className="mt-3 grid grid-cols-4 gap-x-1.5 rounded-xl bg-slate-50 px-2 py-2.5 text-sm text-slate-900 sm:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] sm:gap-x-4 sm:px-3">
                         {e.salesmanName && (
-                          <div className="min-w-0 grow-[2] basis-34 sm:basis-44">
-                            <dt className="flex items-center gap-1 text-xs font-medium text-[var(--muted)]">
-                              <Icon.users size={14} />
+                          <div className="col-start-1 row-start-1 min-w-0">
+                            <dt className="flex items-center gap-1 text-[10px] font-medium text-[var(--muted)] sm:text-xs">
+                              <Icon.users size={14} className="hidden shrink-0 min-[480px]:block" />
                               {el.timelineSearch.salesman}
                             </dt>
                             <dd className="mt-0.5 break-words font-medium">{e.salesmanName}</dd>
                           </div>
                         )}
-                        {e.fromDate && <TimelineDate label={el.timelineSearch.from} at={e.fromDate} />}
-                        {e.finalDate && <TimelineDate label={el.timelineSearch.until} at={e.finalDate} />}
+                        {e.fromDate && <TimelineDate label={el.timelineSearch.from} at={e.fromDate} className="col-start-2" />}
+                        {e.finalDate && <TimelineDate label={el.timelineSearch.until} at={e.finalDate} className="col-start-3" />}
                         {e.amount !== undefined && (
-                          <div className="min-w-0 grow basis-24 sm:basis-28">
-                            <dt className="text-xs font-medium text-[var(--muted)]">{e.amountBasis ? el.timeline.amountBasis[e.amountBasis] : el.timelineSearch.total}</dt>
-                            <dd className="mt-0.5 break-words font-semibold tabular-nums text-brand-800">{fmtEur(e.amount, true)}</dd>
+                          <div className="col-start-4 row-start-1 min-w-0 text-right">
+                            <dt className="break-words text-[10px] font-medium text-[var(--muted)] sm:text-xs">{e.amountBasis ? el.timeline.amountBasis[e.amountBasis] : el.timelineSearch.total}</dt>
+                            <dd className="mt-0.5 break-words text-xs font-semibold tabular-nums text-brand-800 sm:text-sm">{fmtEur(e.amount, true)}</dd>
                           </div>
                         )}
                         {e.comments && (
-                          <div className="min-w-0 basis-full">
+                          <div className={`col-span-full row-start-2 min-w-0 ${hasPrimaryDetails || e.amount !== undefined ? "pt-2.5" : ""}`}>
                             <dt className="flex items-center gap-1 text-xs font-medium text-[var(--muted)]">
                               <Icon.clipboard size={14} />
                               {el.timeline.remarks}
