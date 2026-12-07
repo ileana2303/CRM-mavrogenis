@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { cleanNumberInput, formatGr, parseGr } from "@/lib/gr-number";
 import { el } from "@/lib/i18n/el";
 import { categoryLabel } from "@/lib/equipment-summary";
+import { MACHINE_LEGACY_PREFIX, byCatalogName, resolveEquipmentIds } from "@/lib/machine-catalog-match";
 import { Icon } from "@/components/icons";
 import { Select, type SelectOption } from "@/components/select";
 import { fmtEur } from "@/lib/format";
@@ -15,24 +16,13 @@ export type EquipmentRow = Omit<Equipment, "id" | "doctorId">;
 const blank = (): EquipmentRow => ({ category: "", manufacturer: "", model: "", purchaseYear: null, serviceContract: false, serialNumber: "", price: null });
 const years = Array.from({ length: 31 }, (_, i) => new Date().getFullYear() - i);
 
-/** Values not found in the SoftOne lists are kept as "~name" options so nothing typed earlier is lost. */
-const LEGACY = "~";
-const norm = (s: string) => s.trim().toLocaleLowerCase("el");
-const byName = (list: MachineRef[], name: string) => (name ? list.find((x) => norm(x.name) === norm(name)) : undefined);
-
-/** Attach SoftOne ids to rows that only carry names (older local rows). */
-function resolveIds(r: EquipmentRow, c: MachineCatalog): EquipmentRow {
-  return {
-    ...r,
-    categoryId: r.categoryId ?? byName(c.categories, categoryLabel(r.category))?.id,
-    markId: r.markId ?? byName(c.marks, r.manufacturer)?.id,
-    modelId: r.modelId ?? byName(c.models, r.model)?.id,
-  };
-}
+const LEGACY = MACHINE_LEGACY_PREFIX;
+const resolveIds = resolveEquipmentIds<EquipmentRow>;
 
 function options(list: MachineRef[], id: string | undefined, name: string): SelectOption[] {
   const opts: SelectOption[] = list.map((x) => ({ value: x.id, label: x.name }));
-  if (name && !(id && list.some((x) => x.id === id))) opts.unshift({ value: LEGACY + name, label: name, hint: el.equipment.notInSoftOne });
+  if (name && !(id && list.some((x) => x.id === id)) && !byCatalogName(list, name))
+    opts.unshift({ value: LEGACY + name, label: name, hint: el.equipment.notInSoftOne });
   return opts;
 }
 
