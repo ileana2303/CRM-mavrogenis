@@ -148,6 +148,82 @@ paths:
         "502": { $ref: "#/components/responses/Upstream" }
         "503": { description: "speech_unconfigured (no GEMINI_API_KEY)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
+  /api/assistant/config:
+    get:
+      tags: [HTTP routes]
+      operationId: assistantConfig
+      summary: Is the customer-hub AI assistant available?
+      x-file: src/app/api/assistant/config/route.ts
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: "`assistant: false` → the hub hides «Βοηθός AI»"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assistant: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/customers/{id}/assistant:
+    post:
+      tags: [HTTP routes]
+      operationId: customerAssistant
+      summary: Customer card briefing and follow-up chat (optics / sales copilot)
+      x-file: src/app/api/customers/[id]/assistant/route.ts
+      x-external: ["Google Gemini generateContent (GEMINI_ASSISTANT_MODEL, default gemini-2.5-flash), 60 s timeout"]
+      security: [{ session: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: "^\\d+$" }
+          description: Doctor TRDR (customer id)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [mode]
+                  properties:
+                    mode: { type: string, enum: [briefing] }
+                - type: object
+                  required: [mode, messages]
+                  properties:
+                    mode: { type: string, enum: [chat] }
+                    messages:
+                      type: array
+                      maxItems: 20
+                      items:
+                        type: object
+                        required: [role, content]
+                        properties:
+                          role: { type: string, enum: [user, assistant] }
+                          content: { type: string }
+      responses:
+        "200":
+          description: Chat transcript (briefing returns one assistant message)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        role: { type: string, enum: [user, assistant] }
+                        content: { type: string }
+        "400": { description: invalid_body / invalid_messages / message_too_long, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: customer_not_found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { $ref: "#/components/responses/Upstream" }
+        "503": { description: assistant_unconfigured (no GEMINI_API_KEY), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
   # ───────────────────────── Login ─────────────────────────
   /_actions/login/loginAction:
     post:

@@ -25,6 +25,7 @@ export function TimelineButton({
   currentId,
   className,
   label,
+  onOpen,
   children,
 }: {
   id: string;
@@ -34,6 +35,8 @@ export function TimelineButton({
   className: string;
   /** accessible name / tooltip when the trigger content isn't self-explanatory */
   label?: string;
+  /** e.g. close a parent menu when the modal opens */
+  onOpen?: () => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -41,6 +44,7 @@ export function TimelineButton({
   const [pending, start] = useTransition();
 
   const show = () => {
+    onOpen?.();
     setOpen(true);
     setResult(null);
     start(async () => setResult(await load(id)));
