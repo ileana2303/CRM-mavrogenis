@@ -50,7 +50,7 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="text-sm text-[var(--muted)] py-6 text-center">{children}</p>;
 }
 
-const tones: Record<string, string> = {
+export const badgeTones: Record<string, string> = {
   gray: "bg-gray-100 text-gray-700",
   blue: "bg-brand-100 text-brand-800",
   green: "bg-emerald-100 text-emerald-800",
@@ -59,8 +59,8 @@ const tones: Record<string, string> = {
   teal: "bg-teal-100 text-teal-800",
 };
 
-export function Badge({ tone = "gray", children }: { tone?: keyof typeof tones; children: ReactNode }) {
-  return <span className={`badge ${tones[tone]}`}>{children}</span>;
+export function Badge({ tone = "gray", children }: { tone?: keyof typeof badgeTones; children: ReactNode }) {
+  return <span className={`badge ${badgeTones[tone]}`}>{children}</span>;
 }
 
 export function Radios<T extends string>({
