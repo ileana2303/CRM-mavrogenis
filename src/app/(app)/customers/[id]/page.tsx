@@ -13,7 +13,7 @@ import { openCheckIn } from "@/server/services/checkin-service";
 import { pendingForDoctor } from "@/server/services/task-service";
 import { listProjectSummaries } from "@/server/services/project-service";
 import { SOON } from "@/lib/features";
-import { TimelineButton } from "@/components/timeline-button";
+import { CustomerHubActions } from "@/components/customer-hub-actions";
 import { customerTimelineAction, logCallAction } from "../actions";
 import { PhoneWithCallLog } from "@/components/call-log";
 
@@ -59,21 +59,12 @@ export default async function HubPage({ params, searchParams }: { params: Promis
       <BackLink href={backHref} />
       <PageTitle
         right={
-          <div className="flex items-center gap-2">
-            <TimelineButton
-              id={id}
-              load={customerTimelineAction}
-              title={`${el.timeline.title} · ${doctorFullName(doctor)}`}
-              className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap"
-            >
-              <Icon.history size={18} />
-              {el.timeline.title}
-            </TimelineButton>
-            <Link href={`/customers/${id}/edit`} className="btn-secondary">
-              <Icon.pen size={18} />
-              {el.customer.edit}
-            </Link>
-          </div>
+          <CustomerHubActions
+            doctorId={id}
+            doctorName={doctorFullName(doctor)}
+            editHref={`/customers/${id}/edit`}
+            loadTimeline={customerTimelineAction}
+          />
         }
       >
         {el.hub.title}

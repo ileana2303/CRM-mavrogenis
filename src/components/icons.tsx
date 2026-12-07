@@ -3,9 +3,24 @@ import type { SVGProps } from "react";
 /** Minimal stroke icon set (24×24, 1.75 stroke) so the UI does not depend on emoji rendering. */
 type P = SVGProps<SVGSVGElement> & { size?: number };
 
-function I({ size = 22, children, ...rest }: P & { children: React.ReactNode }) {
+function I({
+  size = 22,
+  children,
+  ...rest
+}: P & { children: React.ReactNode }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden {...rest}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      {...rest}
+    >
       {children}
     </svg>
   );
@@ -156,6 +171,22 @@ export const Icon = {
   filter: (p: P) => (
     <I {...p}>
       <path d="M4 6h16M7 12h10M10 18h4" />
+    </I>
+  ),
+  /** Google Gemini–style sparkle (saturated 4-color mark). */
+  gemini: ({ size = 22, ...rest }: P) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden {...rest}>
+      <path fill="#1967D2" d="M12 2 14.5 10.2H12L9.5 7.8 12 2Z" />
+      <path fill="#9C27FF" d="M22 12 13.8 14.5V12l2.4-2.2L22 12Z" />
+      <path fill="#EA4335" d="M12 22 9.5 13.8H12l2.5 2.4L12 22Z" />
+      <path fill="#F9A825" d="M2 12l8.2-2.5V12L7.8 14.2 2 12Z" />
+    </svg>
+  ),
+  moreVertical: (p: P) => (
+    <I {...p}>
+      <circle cx="12" cy="5.5" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="18.5" r="1.25" fill="currentColor" stroke="none" />
     </I>
   ),
   x: (p: P) => (

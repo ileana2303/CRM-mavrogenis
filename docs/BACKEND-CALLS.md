@@ -8,7 +8,7 @@ Every call that works today, read from the code on `main` (2026-11-29). Full req
 iPad (browser) ──► Next.js server (our backend) ──► SoftOne  mavrogenis.oncloud.gr/s1services
                    · HTTP routes  /api/…                    · JS endpoints  /JS/api.crm*/…
                    · server actions (forms, buttons)        · standard services  login / getData / setData / calculate
-                   · page loads (server components)     ──► Google Gemini (dictation)
+                   · page loads (server components)     ──► Google Gemini (dictation, customer assistant)
 ```
 
 The browser never talks to SoftOne. Every SoftOne call runs on our server with the user's own `clientID`, which is
@@ -29,6 +29,8 @@ All need the session cookie (otherwise `401 {error:"unauthenticated"}`). SoftOne
 | `GET /api/timeline/search?unit=emporiko&findoc=` | document detail of the same search | `api.crm.projects/search {findoc, unit:"emporiko", withItems:true}` |
 | `GET /api/speech/config` | dictation button | — (is `GEMINI_API_KEY` set) |
 | `POST /api/speech/transcribe` (multipart `audio`, ≤ 15 MB) | dictation button | Gemini `generateContent` |
+| `GET /api/assistant/config` | «Βοηθός AI» on customer hub | — (is `GEMINI_API_KEY` set) |
+| `POST /api/customers/{id}/assistant` (`mode: briefing \| chat`) | customer hub assistant | Gemini `generateContent` + CRM context |
 
 ### A2. Server actions (forms and buttons)
 
@@ -129,4 +131,4 @@ Base URL `https://mavrogenis.oncloud.gr/s1services`. Answers are gzip + `windows
 
 | service | call |
 |---|---|
-| Google Gemini | `models.generateContent` with `GEMINI_API_KEY` — Greek dictation |
+| Google Gemini | `models.generateContent` with `GEMINI_API_KEY` — dictation; customer-hub assistant |
