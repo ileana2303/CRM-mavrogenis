@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { el } from "@/lib/i18n/el";
-import { athensDate, athensDatePlus, TZ } from "@/lib/athens";
+import { athensDatePlus, groupByAthensDay, TZ } from "@/lib/athens";
 import { fmtEur, fmtTime } from "@/lib/format";
 import type { TimelineSearchHit } from "@/server/domain/types";
 import { TYPED_REQUEST_DEBOUNCE_MS } from "@/lib/constants";
@@ -64,17 +64,6 @@ function RemarksPreview({ text }: { text: string }) {
       )}
     </p>
   );
-}
-
-function groupByDay(rows: TimelineSearchHit[]) {
-  const out: Array<{ day: string; items: TimelineSearchHit[] }> = [];
-  for (const hit of rows) {
-    const day = athensDate(new Date(hit.at));
-    const last = out[out.length - 1];
-    if (last?.day === day) last.items.push(hit);
-    else out.push({ day, items: [hit] });
-  }
-  return out;
 }
 
 function TimelineSearchResults({
@@ -306,7 +295,7 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
   }, [datesKey]);
 
   const hasMore = active && rows.length < totalCount;
-  const days = useMemo(() => groupByDay(rows), [rows]);
+  const days = useMemo(() => groupByAthensDay(rows), [rows]);
 
   const fetchPage = useCallback(
     async (pageNum: number, signal: AbortSignal) => {
