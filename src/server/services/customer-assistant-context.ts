@@ -10,6 +10,8 @@ import {
 import { listOffersForDoctor } from "./offer-service";
 import { listProjectSummaries } from "./project-service";
 import { pendingForDoctor, taskView } from "./task-service";
+import { emporikoForAssistant } from "./customer-assistant-emporiko";
+import { offerFindoc } from "@/lib/offer-findoc";
 
 const MAX_TIMELINE = 15;
 const MAX_COMMENT = 200;
@@ -21,7 +23,10 @@ function trimComment(s: string) {
 }
 
 /** CRM snapshot for the customer assistant (no signatures / base64). */
-export async function buildCustomerAssistantContext(doctorId: string) {
+export async function buildCustomerAssistantContext(
+  doctorId: string,
+  opts?: { extraFindocs?: string[] },
+) {
   const doctor = await getDoctor(doctorId);
   if (!doctor) return null;
 
@@ -59,10 +64,13 @@ export async function buildCustomerAssistantContext(doctorId: string) {
     kind: el.timeline.kinds[e.kind] ?? e.kind,
     code: e.code,
     label: e.label,
+    findoc: e.kind === "OFFER" ? offerFindoc(e.findoc, e.id) : undefined,
     comments: trimComment(e.comments),
     amount: e.amount,
     amountBasis: e.amountBasis ? el.timeline.amountBasis[e.amountBasis] : undefined,
   }));
+
+  const emporikoDocuments = await emporikoForAssistant(timeline, opts?.extraFindocs ?? []);
 
   return {
     generatedAt: new Date().toISOString(),
@@ -123,6 +131,8 @@ export async function buildCustomerAssistantContext(doctorId: string) {
       closed: o.closed ? el.enums.offerClosed[o.closed] : undefined,
     })),
     recentTimeline,
+    /** Sales docs with line items (api/timeline/search emporiko detail — as in Χρονολόγιο). */
+    emporikoDocuments,
   };
 }
 
