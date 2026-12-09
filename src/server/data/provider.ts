@@ -31,6 +31,7 @@ import type {
   NewCallLog,
   ActionKind,
   TimelineEntry,
+  TimelineSearchHit,
   TimelineSearchPage,
   TimelineSearchUnit,
   MachineListKind,
@@ -136,6 +137,8 @@ export interface OffersRepo {
   listByRequester(userId: string): Promise<Offer[]>;
   listAll(): Promise<Offer[]>;
   findById(id: string): Promise<Offer | null>;
+  /** Live offer + lines when `projects/search` (CRM_TIMELINE) has no row yet. */
+  findTimelineDocument(findoc: string): Promise<TimelineSearchHit | null>;
   create(o: NewEntity<Offer>): Promise<Offer>;
   update(id: string, patch: Partial<Offer>): Promise<Offer>;
   /** setData SALDOC form _CRM_: SERIES = offer series, TRDR, PRJC, SALESMAN + ITELINES → the new FINDOC */
