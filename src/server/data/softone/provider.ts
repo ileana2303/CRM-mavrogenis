@@ -9,7 +9,7 @@ import { getSession } from "../../auth/session";
 import type { CheckIn, Doctor, MachineCatalog, MachineListKind, MachineRef, Salesperson, ProjectSummary, Task, User } from "../../domain/types";
 import type { DataProvider, DoctorSearch, TimelineSearchQuery } from "../provider";
 import { S1Client, S1Error, s1ConfigFromEnv } from "./client";
-import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
+import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
 
 class NotImplemented extends Error {
   constructor(what: string) {
@@ -333,6 +333,17 @@ export const softOneProvider: DataProvider = {
       try {
         const res = await js<S1OfferRow[]>("api.crm.offers", "getData", { findoc: Number(id) });
         return res.data?.[0] ? rowToOffer(res.data[0]) : null;
+      } catch (e) {
+        if (e instanceof S1Error && /no data/i.test(e.message)) return null;
+        throw e;
+      }
+    },
+    async findTimelineDocument(findoc) {
+      if (!/^\d+$/.test(findoc)) return null;
+      try {
+        const res = await js<S1OfferRow[]>("api.crm.offers", "getData", { findoc: Number(findoc) });
+        const row = res.data?.[0];
+        return row ? offerRowToTimelineSearchHit(row) : null;
       } catch (e) {
         if (e instanceof S1Error && /no data/i.test(e.message)) return null;
         throw e;

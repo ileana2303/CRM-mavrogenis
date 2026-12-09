@@ -455,6 +455,35 @@ export function rowToOffer(r: S1OfferRow): Offer {
   };
 }
 
+/** Live SALDOC (api.crm.offers/getData) → timeline search row when CRM_TIMELINE has not caught up yet. */
+export function offerRowToTimelineSearchHit(r: S1OfferRow): TimelineSearchHit | null {
+  const findoc = String(r.findoc ?? "");
+  if (!findoc) return null;
+  const at = s1DateTimeToIso(r.trnDate ?? r.insDate ?? "");
+  if (!at) return null;
+  const items: TimelineSearchLineItem[] = (r.itelines ?? []).map((l, i) => ({
+    linenum: num(l.linenum, i + 1),
+    mtrl: numOrUndef(l.mtrl),
+    itemCode: l.mtrl_item_code ?? String(l.mtrl ?? ""),
+    itemName: l.mtrl_item_name ?? l.mtrl_item_code ?? String(l.mtrl ?? ""),
+    qty: num(l.qty1, 1),
+    price: num(l.price),
+    lineval: num(l.lineval),
+  }));
+  return {
+    unit: "emporiko",
+    id: findoc,
+    findoc,
+    trdr: String(r.trdr),
+    trdrName: r.trdr_customer_name,
+    at,
+    code: r.fincode ?? findoc,
+    docTotal: num(r.sumAmnt, num(r.netAmnt)) || undefined,
+    comments: r.comments,
+    ...(items.length ? { items } : {}),
+  };
+}
+
 /** setData payload for a new SALDOC offer in the CRM series (one document per version). */
 export function offerToSetData(o: Omit<Offer, "id">, series: number, mtrlByCode: Record<string, number>): Record<string, Array<Record<string, unknown>>> {
   const header: Record<string, unknown> = {

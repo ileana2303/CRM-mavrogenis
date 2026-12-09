@@ -50,3 +50,20 @@ export function athensDatePlus(days: number): string {
   const [y, m, d] = athensToday().split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
+
+/** Group rows by Athens calendar day, preserving first-seen day order (for newest-first feeds). */
+export function groupByAthensDay<T extends { at: string }>(rows: T[]): Array<{ day: string; items: T[] }> {
+  const order: string[] = [];
+  const byDay = new Map<string, T[]>();
+  for (const row of rows) {
+    const day = athensDate(new Date(row.at));
+    let items = byDay.get(day);
+    if (!items) {
+      order.push(day);
+      items = [];
+      byDay.set(day, items);
+    }
+    items.push(row);
+  }
+  return order.map((day) => ({ day, items: byDay.get(day)! }));
+}

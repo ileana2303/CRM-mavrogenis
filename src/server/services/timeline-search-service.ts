@@ -24,12 +24,24 @@ export function searchTimeline(params: {
 
 /** One sales document with line items (FINDOC). */
 export async function timelineSearchDocument(findoc: string): Promise<TimelineSearchHit | null> {
+  const id = Number(findoc);
   const page = await db().projects.search({
-    findoc: Number(findoc),
+    findoc: id,
     withItems: true,
     page: 1,
     pageSize: 1,
     unit: "emporiko",
   });
-  return page.rows[0] ?? null;
+  if (page.rows[0]) return page.rows[0];
+
+  // getTimeline is live; projects/search reads CRM_TIMELINE (~15 min refresh) — new offers can 404 until indexed.
+  const loose = await db().projects.search({
+    findoc: id,
+    withItems: true,
+    page: 1,
+    pageSize: 1,
+  });
+  if (loose.rows[0]) return loose.rows[0];
+
+  return db().offers.findTimelineDocument(findoc);
 }

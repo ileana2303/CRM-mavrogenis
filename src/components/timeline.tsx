@@ -1,7 +1,7 @@
 "use client";
 
 import { el } from "@/lib/i18n/el";
-import { athensDate, athensDatePlus, TZ } from "@/lib/athens";
+import { athensDatePlus, groupByAthensDay, TZ } from "@/lib/athens";
 import { fmtDate, fmtDateTime, fmtEur, fmtTime } from "@/lib/format";
 import { offerFindoc } from "@/lib/offer-findoc";
 import type { TimelineEntry } from "@/server/domain/types";
@@ -45,13 +45,7 @@ function TimelineDate({ label, at, className }: { label: string; at: string; cla
  * `currentId` marks the entry the user came from (the Εκκρεμότητα whose chain is shown).
  */
 export function Timeline({ entries, currentId }: { entries: TimelineEntry[]; currentId?: string }) {
-  const days: Array<{ day: string; items: TimelineEntry[] }> = [];
-  for (const e of entries) {
-    const day = athensDate(new Date(e.at));
-    const last = days[days.length - 1];
-    if (last?.day === day) last.items.push(e);
-    else days.push({ day, items: [e] });
-  }
+  const days = groupByAthensDay(entries);
 
   return (
     <div className="flex flex-col gap-5">
