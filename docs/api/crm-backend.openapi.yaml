@@ -750,7 +750,7 @@ paths:
         a failed close adds `&task=failed`, and a failed stage move adds `&stage=failed`.
       x-file: src/app/(app)/customers/[id]/projects/actions.ts
       x-softone:
-        - "setData SALDOC _CRM_ {SERIES 7015, TRDR, PRJC?, SALESMAN, COMMENTS?} + ITELINES"
+        - "setData SALDOC _CRM_ {SERIES 7015, TRDR, PRJC?, SALESMAN, BOOL01 1, COMMENTS?} + ITELINES"
         - "if fromTask: setData <fromKind object> key {ACTSTATUS 3}"
         - "if projectId: setData PRJC key {PRJSTATE 1030 «Προσφορά εστάλη»}"
       x-redirect: "/customers/{doctorId}/projects/{projectId}?saved=offer — or /customers/{doctorId}/offers?saved=offer"
