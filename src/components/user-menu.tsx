@@ -16,7 +16,6 @@ function initials(name: string) {
 }
 
 /** Name + avatar in the top bar; opens a small menu with the account info, «Αλλαγή κωδικού» and «Αποσύνδεση». */
-
 export function UserMenu({ name, role, compact = false }: { name: string; role: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
