@@ -304,6 +304,7 @@ export function projectOfferToSetData(o: NewS1Offer, series: number, salesmanId:
         // no project → no PRJC: a customer-level offer (2026-11-23)
         ...(o.projectId ? { PRJC: Number(o.projectId) } : {}),
         SALESMAN: Number(salesmanId),
+        BOOL01: 1, // every SALDOC the CRM writes carries BOOL01 = 1 (owner, 2026-12-10)
         ...(o.comments ? { COMMENTS: o.comments } : {}),
       },
     ],
@@ -496,6 +497,7 @@ export function offerToSetData(o: Omit<Offer, "id">, series: number, mtrlByCode:
     CCCCRMSTATUS: o.status === "REQUESTED" ? 1 : o.status === "PRICED" ? 2 : 3,
     CCCREVREASON: o.revisionReason ?? "",
     CCCREQUESTEDBY: o.requestedBy ? Number(o.requestedBy) : null,
+    BOOL01: 1, // every SALDOC the CRM writes carries BOOL01 = 1 (owner, 2026-12-10)
   };
   const lines = o.lines.map((l) => ({
     MTRL: mtrlByCode[l.productCode],
