@@ -113,7 +113,7 @@ export function CustomerAssistantButton({
   const assistantAvailable = available === true;
 
   const modal = (
-    <Modal open={open} onClose={() => setOpen(false)} title={title} width="55rem">
+    <Modal open={open} onClose={() => setOpen(false)} title={title} width="55rem" maxHeight="88dvh">
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pb-5 pt-1">
         {error && (
           <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -121,7 +121,7 @@ export function CustomerAssistantButton({
             <p className="mt-0.5 break-words">{error}</p>
           </div>
         )}
-        <div ref={scrollRef} className="flex max-h-[min(52dvh,28rem)] min-h-[12rem] flex-col gap-3 overflow-y-auto">
+        <div ref={scrollRef} className="flex min-h-[18rem] max-h-[min(68dvh,42rem)] flex-1 flex-col gap-3 overflow-y-auto">
           {loadingBriefing ? (
             <AssistantSkeleton />
           ) : (

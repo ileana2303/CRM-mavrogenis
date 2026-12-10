@@ -18,6 +18,7 @@ export function Modal({
   children,
   footer,
   width = "32rem",
+  maxHeight = "80dvh",
 }: {
   open: boolean;
   onClose: () => void;
@@ -25,6 +26,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   width?: string;
+  /** Max height of the dialog panel (default keeps pickers clear of the keyboard). */
+  maxHeight?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [mounted, setMounted] = useState(false);
@@ -47,11 +50,14 @@ export function Modal({
         onClose();
       }}
       aria-label={title}
-      style={{ width: `min(94vw, ${width})` }}
-      className="filter-dialog mx-auto mt-[7dvh] mb-auto max-h-[80dvh] rounded-3xl p-0 bg-transparent backdrop:bg-slate-900/30 backdrop:backdrop-blur-sm"
+      className="filter-dialog mx-auto mb-auto mt-[5dvh] rounded-3xl bg-transparent p-0 backdrop:bg-slate-900/30 backdrop:backdrop-blur-sm"
+      style={{ width: `min(94vw, ${width})`, maxHeight }}
     >
       {open && (
-        <div className="flex max-h-[80dvh] flex-col rounded-3xl bg-white border border-white/80 shadow-[0_30px_60px_-20px_rgba(16,36,70,0.45)]">
+        <div
+          className="flex flex-col rounded-3xl border border-white/80 bg-white shadow-[0_30px_60px_-20px_rgba(16,36,70,0.45)]"
+          style={{ maxHeight }}
+        >
           <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
             <h2 className="text-lg font-bold text-brand-800 truncate">{title}</h2>
             <button
