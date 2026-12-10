@@ -161,7 +161,7 @@ ACTSTATUS codes, series ids per object and the ACTOR semantics (PRSN?) must come
 |---|---|
 | product search | `api.crm.products/list {q, page: 1, pageSize: 20}` (5.527 items — searched as you type, never preloaded; the CRM shows "found N, showing 20") |
 | live preview | standard `calculate` object `SALDOC`, `form: "_CRM_"`, **same `data` as the save**; nothing is stored. Returns getData-shaped `SALDOC` (NETAMNT, VATAMNT, SUMAMNT) and `ITELINES` (PRICE, DISC1PRC, DISC1VAL, LINEVAL, VATAMNT, VAT_VAT_PERCNT) |
-| save | `setData` `SALDOC`, `form: "_CRM_"`: `{ "SALDOC": [{ "SERIES": 7015, "TRDR", "PRJC", "SALESMAN": <session PRSN>, "COMMENTS"? }], "ITELINES": [{ "LINENUM": 9000001…, "MTRL", "QTY1", "PRICE"?, one of "DISC1PRC" / "DISC1VAL" / "LINEVAL" }] }` |
+| save | `setData` `SALDOC`, `form: "_CRM_"`: `{ "SALDOC": [{ "SERIES": 7015, "TRDR", "PRJC", "SALESMAN": <session PRSN>, "BOOL01": 1, "COMMENTS"? }], "ITELINES": [{ "LINENUM": 9000001…, "MTRL", "QTY1", "PRICE"?, one of "DISC1PRC" / "DISC1VAL" / "LINEVAL" }] }` |
 | after save | `setData PRJC key {PRJSTATE: 1030}` «Προσφορά εστάλη» |
 
 Pricing rules (verified with calculate): a line **without `PRICE`** gets SoftOne's price for this customer (e.g. MTRL

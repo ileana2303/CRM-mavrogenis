@@ -47,8 +47,8 @@ project close / revise / follow-up screens, customer history, KPIs, the manager 
 - `isActive` on any SoftOne row = **selectable in SoftOne**, not open/closed.
 
 **SALDOC (offers)**
-- Series `S1_OFFER_SERIES` (7015 «OFFCRM»), `TRDR`, `PRJC`, `SALESMAN` = session PRSN; lines in `ITELINES`
-  numbered 9000001+.
+- Series `S1_OFFER_SERIES` (7015 «OFFCRM»), `TRDR`, `PRJC`, `SALESMAN` = session PRSN, `BOOL01: 1` on every
+  SALDOC the CRM writes; lines in `ITELINES` numbered 9000001+.
 - `calculate` gets **the same payload as `setData`**; the screen shows SoftOne's prices, VAT and totals.
 - A line **without a typed price is sent without `PRICE`** → SoftOne prices it (its rules; e.g. 18.165 for MTRL
   33116, not `floorPrice`).

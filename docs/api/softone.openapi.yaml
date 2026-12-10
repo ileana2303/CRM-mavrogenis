@@ -383,7 +383,7 @@ paths:
                     object: { const: SALDOC }
                     form: { const: _CRM_ }
                     data: { $ref: "#/components/schemas/SaldocData" }
-            example: { service: setData, appid: 1306, clientID: "…", object: SALDOC, form: _CRM_, data: { SALDOC: [{ SERIES: 7015, TRDR: 34583, PRJC: 6071, SALESMAN: 59 }], ITELINES: [{ LINENUM: 9000001, MTRL: 33116, QTY1: 1, DISC1PRC: 10 }] } }
+            example: { service: setData, appid: 1306, clientID: "…", object: SALDOC, form: _CRM_, data: { SALDOC: [{ SERIES: 7015, TRDR: 34583, PRJC: 6071, SALESMAN: 59, BOOL01: 1 }], ITELINES: [{ LINENUM: 9000001, MTRL: 33116, QTY1: 1, DISC1PRC: 10 }] } }
       responses:
         "200": { $ref: "#/components/responses/SetDataOk" }
 
@@ -1324,6 +1324,7 @@ components:
               TRDR: { type: integer }
               PRJC: { type: integer, description: "left out for an offer without a project" }
               SALESMAN: { type: integer, description: session PRSN }
+              BOOL01: { const: 1, description: "always 1 on every SALDOC the CRM writes" }
               COMMENTS: { type: string }
         ITELINES:
           type: array
