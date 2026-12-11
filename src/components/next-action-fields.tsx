@@ -8,6 +8,7 @@ import type { NextActionKind } from "@/server/domain/types";
 import { Field } from "./ui";
 import { OwnerSelect } from "./owner-select";
 import { TrnDateField } from "./trn-date-field";
+import { DictationTextarea } from "./dictation-textarea";
 
 const nextHour = () => {
   const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Athens", hour: "2-digit", hour12: false }).format(new Date())) % 24;
@@ -58,7 +59,7 @@ export function NextActionFields({ commentsLabel }: { commentsLabel: string }) {
             </Field>
           </div>
           <Field label={commentsLabel}>
-            <textarea name="nextComments" className="input min-h-20" />
+            <DictationTextarea name="nextComments" rows={4} />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TrnDateField name="nextTrnDate" />
