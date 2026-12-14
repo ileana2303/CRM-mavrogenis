@@ -21,7 +21,7 @@ export function TaskTitle({ task, meId, children }: { task: Task; meId?: string;
         <TimelineButton
           id={task.id}
           currentId={task.id}
-          load={taskTimelineAction}
+          load={taskTimelineAction.bind(null, task.doctorId)}
           title={el.pending.historyTitle}
           label={el.pending.history}
           className="group inline-flex min-h-9 items-start gap-1.5 rounded-lg text-left font-medium text-slate-900 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"

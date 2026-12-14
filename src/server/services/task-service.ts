@@ -91,9 +91,18 @@ export async function logCall(doctorId: string, at: string, comments: string, ne
   }
 }
 
-/** The chain of actions linked to an item (api.crm.actions/getTimeline), newest first. */
-export function taskTimeline(id: string) {
-  return db().tasks.timeline(id);
+/**
+ * The chain of actions linked to an item (api.crm.actions/getTimeline), newest first. getTimeline rows have no owner,
+ * customer or due date, so each entry is matched with the customer's items (getPendings, the same read the edit/delete
+ * check makes): the logged-in salesperson's own ones carry `task` → «Επεξεργασία» / «Διαγραφή» in the history.
+ */
+export async function taskTimeline(id: string, doctorId: string, user: Session) {
+  const [entries, items] = await Promise.all([
+    db().tasks.timeline(id),
+    doctorId ? db().tasks.pendingsByDoctor(doctorId).then((r) => r.tasks) : db().tasks.listByUser(user.userId),
+  ]);
+  const mine = new Map(items.filter((t) => canManageTask(t, user)).map((t) => [t.id, t]));
+  return entries.map((e) => (mine.has(e.id) ? { ...e, task: mine.get(e.id) } : e));
 }
 
 /** whose item it is (ACTPRSN) decides who may edit / delete it – only its owner (his decision 2026-12-14) */

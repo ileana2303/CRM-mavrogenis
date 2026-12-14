@@ -218,8 +218,8 @@ export async function editTaskAction(fd: FormData): Promise<ActionResult> {
     editTask(id, doctorId, { title, date, time: kind === "TASK" ? undefined : time, ownerId: owner(fd), projectId }, user),
   );
   if (failed) return failed;
+  // no redirect: the form sits in a modal (row or history) that closes itself and refreshes the page
   afterTaskChange(doctorId);
-  redirect(backTo(fd, doctorId));
 }
 
 /** «Διαγραφή» on a row: delData – permanent; only the item's owner (checked again on the server). */
@@ -230,7 +230,6 @@ export async function deleteTaskAction(fd: FormData): Promise<ActionResult> {
   const failed = await attempt("delete task", () => deleteTask(id, doctorId, user));
   if (failed) return failed;
   afterTaskChange(doctorId);
-  redirect(backTo(fd, doctorId));
 }
 
 /** The customer's projects for the edit form where the page has none loaded («Η μέρα μου» spans customers). */
@@ -316,10 +315,11 @@ export async function logCallAction(fd: FormData): Promise<ActionResult> {
 }
 
 /** «Ιστορικό» on a pending row: the chain from api.crm.actions/getTimeline, loaded when the modal opens. */
-export async function taskTimelineAction(taskId: string): Promise<{ entries: TimelineEntry[] } | { error: string }> {
-  await requireUser();
+/** «Ιστορικό ενεργειών» of a pending row – bound to the row's customer, whose items carry the edit/delete data. */
+export async function taskTimelineAction(doctorId: string, taskId: string): Promise<{ entries: TimelineEntry[] } | { error: string }> {
+  const user = await requireUser();
   try {
-    return { entries: await taskTimeline(taskId) };
+    return { entries: await taskTimeline(taskId, doctorId, user) };
   } catch (e) {
     unstable_rethrow(e); // expired session → /login
     console.error("[customers] task timeline failed", e);

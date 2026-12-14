@@ -449,6 +449,8 @@ export interface TimelineEntry {
   amountBasis?: "NET" | "TOTAL";
   /** SALDOC FINDOC when `kind` is OFFER (emporiko row on getTimeline) */
   findoc?: string;
+  /** action history only: the item itself when the logged-in salesperson may edit / delete it */
+  task?: Task;
 }
 
 /** `api.crm.projects/search` — CRM action vs sales document (CRM_TIMELINE). */
