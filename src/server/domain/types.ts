@@ -200,7 +200,7 @@ export interface ProjectSummary {
   updatedAt: string;
 }
 
-/** A list order, sent to SoftOne as `sort: "<field> <dir>"`, e.g. "updDate desc" (offers' cccclosed: sorted by the CRM). */
+/** A list order SoftOne applies: sent as `sort: "<field> <dir>"`, e.g. "updDate desc". The CRM never re-orders. */
 export interface ListSort<F extends string = string> {
   field: F;
   dir: "asc" | "desc";
@@ -211,8 +211,8 @@ export const PROJECT_SORT_FIELDS = ["code", "name", "prjCategory", "prjState", "
 export type ProjectSortField = (typeof PROJECT_SORT_FIELDS)[number];
 export type ProjectSort = ListSort<ProjectSortField>;
 
-/** Offer list columns: api.crm.offers/list sorts these, except cccclosed, which the CRM sorts (offer-service) */
-export const OFFER_SORT_FIELDS = ["trnDate", "fincode", "netAmnt", "ccccrmstatusname", "cccclosed"] as const;
+/** Columns api.crm.offers/list can sort on: the row keys it returns */
+export const OFFER_SORT_FIELDS = ["trnDate", "fincode", "netAmnt", "ccccrmstatusname"] as const;
 export type OfferSortField = (typeof OFFER_SORT_FIELDS)[number];
 export type OfferSort = ListSort<OfferSortField>;
 
