@@ -64,7 +64,7 @@ function Item({ task, meId, back, when, late }: { task: Task; meId: string; back
           {late && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">{late}</span>}
         </div>
       </div>
-      <TaskActions task={task} back={back} />
+      <TaskActions task={task} meId={meId} back={back} />
     </li>
   );
 }

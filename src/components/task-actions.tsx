@@ -3,16 +3,35 @@ import type { Task } from "@/server/domain/types";
 import { nextActionAction, toggleTaskAction } from "@/app/(app)/customers/actions";
 import { ActionForm } from "./action-form";
 import { NextActionButton, type NextOfferProject } from "./next-action-button";
+import { TaskEditButtons, type EditProject } from "./task-edit-buttons";
 
 /**
  * The row buttons of an Εκκρεμότητα / call / email / meeting: «✓ Ολοκλήρωση» (or «Επαναφορά» when done) and
- * «→ Επόμενη ενέργεια». Both act on the item's own SoftOne object. Used by the customer's pending list and «Η μέρα μου».
+ * «→ Επόμενη ενέργεια», plus «Επεξεργασία» / «Διαγραφή» for the item's owner (ACTPRSN = `meId`). All act on the item's
+ * own SoftOne object. Used by the customer's pending list and «Η μέρα μου».
  */
-export function TaskActions({ task, filter, back, projects }: { task: Task; filter?: string; back?: string; projects?: NextOfferProject[] }) {
+export function TaskActions({
+  task,
+  meId,
+  filter,
+  back,
+  projects,
+  editProjects,
+}: {
+  task: Task;
+  meId: string;
+  filter?: string;
+  back?: string;
+  projects?: NextOfferProject[];
+  /** the customer's projects for «Επεξεργασία»; absent → fetched when the form opens */
+  editProjects?: EditProject[];
+}) {
   const kind = task.kind ?? "TASK";
   const done = task.status === "DONE";
+  const mine = !!task.userId && task.userId === meId;
   return (
-    <div className="flex flex-wrap justify-end gap-1">
+    <div className="flex flex-wrap items-center justify-end gap-1">
+      {mine && <TaskEditButtons task={task} back={back} projects={editProjects} />}
       <ActionForm action={toggleTaskAction}>
         <input type="hidden" name="id" value={task.id} />
         <input type="hidden" name="doctorId" value={task.doctorId} />
