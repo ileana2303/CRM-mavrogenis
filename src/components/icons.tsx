@@ -189,6 +189,12 @@ export const Icon = {
       <circle cx="12" cy="18.5" r="1.25" fill="currentColor" stroke="none" />
     </I>
   ),
+  trash: (p: P) => (
+    <I {...p}>
+      <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7" />
+      <path d="M10 11v6M14 11v6" />
+    </I>
+  ),
   x: (p: P) => (
     <I {...p}>
       <path d="M6 6l12 12M18 6 6 18" />

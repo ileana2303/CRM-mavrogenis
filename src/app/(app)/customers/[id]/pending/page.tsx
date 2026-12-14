@@ -48,6 +48,7 @@ export default async function PendingPage({ params, searchParams }: { params: Pr
   // only selectable (isActive) projects are offered for new tasks; existing links show whatever SoftOne has
   const projectOptions = projects.filter((p) => p.active).map((p) => ({ value: p.id, label: p.title, hint: p.code }));
   const offerProjects = projects.filter((p) => p.active).map((p) => ({ id: p.id, title: p.title, code: p.code }));
+  const editProjects = projects.map((p) => ({ id: p.id, title: p.title, code: p.code, active: p.active }));
   const shown = tasks.filter((t) => {
     if (object && ACTION_OBJECT[t.kind ?? "TASK"] !== object) return false;
     return filter === "all" || (filter === "open" ? t.status === "OPEN" : filter === "overdue" ? t.view === "OVERDUE" : t.view === "DONE");
@@ -139,7 +140,7 @@ export default async function PendingPage({ params, searchParams }: { params: Pr
                     <Badge tone={statusBadges[t.view].tone}>{statusBadges[t.view].label}</Badge>
                   </td>
                   <td className="text-right">
-                    <TaskActions task={t} back={back} projects={offerProjects} />
+                    <TaskActions task={t} meId={meId} back={back} projects={offerProjects} editProjects={editProjects} />
                   </td>
                 </tr>
               ))}
