@@ -167,6 +167,7 @@ export const el = {
   customer: {
     title: "Πελάτης",
     searchExisting: "Αναζήτηση Υφιστάμενου πελάτη",
+    lastOpened: "Τελευταίος πελάτης",
     createEdit: "Δημιουργία / Τροποποίηση Πελάτη",
     arrival: "Άφιξη",
     departure: "Αναχώρηση",

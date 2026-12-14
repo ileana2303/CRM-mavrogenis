@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { el } from "@/lib/i18n/el";
+import { customerNavHref, isCustomerSearchHub, LAST_DOCTOR_STORAGE_KEY } from "@/lib/last-doctor";
 import type { Role } from "@/server/domain/types";
 import { Icon, type IconName } from "./icons";
 
@@ -13,13 +15,28 @@ interface Item {
   match: (p: string) => boolean;
 }
 
-export function NavLinks({ role, variant, compact = false }: { role: Role; variant: "side" | "bottom"; compact?: boolean }) {
+export function NavLinks({ role, variant, compact = false, lastDoctorId }: { role: Role; variant: "side" | "bottom"; compact?: boolean; lastDoctorId?: string | null }) {
   const pathname = usePathname();
+  const [storedDoctorId, setStoredDoctorId] = useState<string | null>(null);
+  useEffect(() => {
+    if (isCustomerSearchHub(pathname)) {
+      setStoredDoctorId(null);
+      return;
+    }
+    try {
+      setStoredDoctorId(localStorage.getItem(LAST_DOCTOR_STORAGE_KEY));
+    } catch {
+      /* ignore */
+    }
+  }, [pathname]);
   const items: Item[] = [];
+  const rememberedDoctorId = isCustomerSearchHub(pathname) ? null : lastDoctorId ?? storedDoctorId;
+  const customerHref = customerNavHref(pathname, rememberedDoctorId);
 
   if (role !== "SUPPORT") {
-    items.push({ href: "/dashboard", label: el.nav.daily, icon: "calendar", match: (p) => p.startsWith("/dashboard") });    // «Πελάτης» covers search, create and every customer screen (hub + tabs)
-    items.push({ href: "/customers", label: el.nav.customer, icon: "search", match: (p) => p.startsWith("/customers") });
+    items.push({ href: "/dashboard", label: el.nav.daily, icon: "calendar", match: (p) => p.startsWith("/dashboard") });
+    // «Πελάτης» → hub of the customer on screen, else last opened (cookie), else search
+    items.push({ href: customerHref, label: el.nav.customer, icon: "search", match: (p) => p.startsWith("/customers") });
     items.push({ href: "/kpis", label: el.nav.kpis, icon: "trending", match: (p) => p.startsWith("/kpis") });
   }
   if (role === "MANAGER") {

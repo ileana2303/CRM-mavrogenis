@@ -8,6 +8,7 @@ import type { Session } from "@/server/auth/jwt";
 import { NavLinks } from "./nav-links";
 import { PwaRegister } from "./pwa-register";
 import { Icon } from "./icons";
+import { LastDoctorSync } from "./last-doctor-sync";
 import { UserMenu } from "./user-menu";
 
 export function Brand({ compact = false }: { compact?: boolean }) {
@@ -36,7 +37,7 @@ function remember(collapsed: boolean) {
  * Default: collapsed below 1024px (iPad Air 11" portrait), expanded from 1024px (iPad Air 13").
  * The choice is remembered per device in a cookie (server-rendered) – `initialCollapsed` comes from it.
  */
-export function AppShell({ session, initialCollapsed, children }: { session: Session; initialCollapsed: boolean | null; children: ReactNode }) {
+export function AppShell({ session, initialCollapsed, lastDoctorId, children }: { session: Session; initialCollapsed: boolean | null; lastDoctorId?: string | null; children: ReactNode }) {
   const roleLabel = el.enums.role[session.role];
   const [collapsed, setCollapsed] = useState(initialCollapsed ?? false);
   const today = new Date().toLocaleDateString("el-GR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -78,7 +79,7 @@ export function AppShell({ session, initialCollapsed, children }: { session: Ses
           </button>
         </div>
 
-        <NavLinks role={session.role} variant="side" compact={collapsed} />
+        <NavLinks role={session.role} variant="side" compact={collapsed} lastDoctorId={lastDoctorId} />
 
       </aside>
 
@@ -98,10 +99,11 @@ export function AppShell({ session, initialCollapsed, children }: { session: Ses
         <main className="flex-1 px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6 max-w-6xl w-full mx-auto pb-24 md:pb-8">{children}</main>
 
         <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 glass border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)]">
-          <NavLinks role={session.role} variant="bottom" />
+          <NavLinks role={session.role} variant="bottom" lastDoctorId={lastDoctorId} />
         </nav>
       </div>
       <PwaRegister />
+      <LastDoctorSync />
     </div>
   );
 }
