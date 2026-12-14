@@ -844,6 +844,10 @@ paths:
                 trdr: { type: integer }
                 page: { type: integer }
                 pageSize: { type: integer, default: 50, description: "the app sends 100" }
+                sort:
+                  type: string
+                  description: "\"<field> <asc|desc>\", applied before paging; sent only when a column header was clicked (the CRM keeps this order)"
+                  enum: ["name asc", "name desc", "prjCategory asc", "prjCategory desc", "prjState asc", "prjState desc", "insDate asc", "insDate desc", "updDate asc", "updDate desc"]
       responses:
         "200":
           description: Project rows; a prjState / prjCategory unknown to bootstrap is an error
@@ -1186,6 +1190,10 @@ paths:
                 trdr: { type: integer }
                 page: { type: integer, default: 1 }
                 pageSize: { type: integer, default: 50, description: "the app sends 200" }
+                sort:
+                  type: string
+                  description: "\"<field> <asc|desc>\", applied before paging; sent only when a column header was clicked — then the CRM keeps this order, otherwise it shows newest first"
+                  enum: ["trnDate asc", "trnDate desc", "fincode asc", "fincode desc", "netAmnt asc", "netAmnt desc", "ccccrmstatusname asc", "ccccrmstatusname desc"]
       responses:
         "200":
           description: Offer rows

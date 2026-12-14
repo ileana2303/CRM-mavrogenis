@@ -76,9 +76,9 @@ The app layout reads `api.crm/bootstrap` for the «Υπεύθυνος» picker (
 | `/customers/[id]/consent` | `getData` |
 | `/customers/[id]/equipment` | `getData`, `bootstrap` |
 | `/customers/[id]/pending` | `getData`, `getPendings` |
-| `/customers/[id]/offers` | `getData`, `api.crm.offers/list {trdr}`, `api.crm.customers/projects` |
+| `/customers/[id]/offers` | `getData`, `api.crm.offers/list {trdr, sort?}` (`?sort=&dir=`), `api.crm.customers/projects` |
 | `/customers/[id]/offers/new` | `getData` |
-| `/customers/[id]/projects` | `getData`, `api.crm.customers/projects` |
+| `/customers/[id]/projects` | `getData`, `api.crm.customers/projects {trdr, sort?}` (`?sort=&dir=`) |
 | `/customers/[id]/projects/new` | `getData`, `bootstrap` |
 | `/customers/[id]/projects/[pid]` | `getData`, `getData PRJC _CRM_`, `bootstrap` |
 | `/customers/[id]/projects/[pid]/offers/new` | `getData`, `getData PRJC _CRM_` |
@@ -117,14 +117,14 @@ Base URL `https://mavrogenis.oncloud.gr/s1services`. Answers are gzip + `windows
 | `api.crm.customers/list` | `q \| name \| afm \| mobilePhone, page, pageSize` | customer search (every customer) |
 | `api.crm.customers/getData` | `trdr` | every customer screen (hospitals, machines, signatures, files) |
 | `api.crm.customers/setSignature` | `trdr, data, size, name` | consent signature |
-| `api.crm.customers/projects` | `trdr, page, pageSize` | project list |
+| `api.crm.customers/projects` | `trdr, page, pageSize, sort?` | project list; `sort` = `"<name\|prjCategory\|prjState\|insDate\|updDate> <asc\|desc>"` |
 | `api.crm.customers/getTimeline` | `trdr` | customer «Χρονολόγιο» |
 | `api.crm.projects/getTimeline` | `prjc` | project «Χρονολόγιο» |
 | `api.crm.projects/search` | `q1, q2, dateFrom, dateTo, findoc, unit, withItems, page, pageSize` | timeline search |
 | `api.crm.actions/getPendings` | `trdr, actStatus` · `prsn, actStatus, toDate` | Εκκρεμότητες · «Η μέρα μου» |
 | `api.crm.actions/getPendingArrivals` | `trdr, prsn` | open arrival |
 | `api.crm.actions/getTimeline` | `soaction` | action chain |
-| `api.crm.offers/list` | `trdr, page, pageSize` | «Προσφορές Πελάτη» |
+| `api.crm.offers/list` | `trdr, page, pageSize, sort?` | «Προσφορές Πελάτη»; `sort` = `"<trnDate\|fincode\|netAmnt\|ccccrmstatusname> <asc\|desc>"` |
 | `api.crm.products/list` | `q, page, pageSize` | product search |
 
 ### B3. Other
