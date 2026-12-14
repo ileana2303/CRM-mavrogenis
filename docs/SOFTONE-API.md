@@ -184,7 +184,7 @@ revision (in place vs new version), approval by support first.
 | `getData` | `findoc` | offer row with `lines[]` |
 | ~~`create`~~ / ~~`update`~~ | — | **Not needed**: the CRM uses standard `setData` on `SALDOC` (`SALDOC:[{SERIES:7015, TRDR, TRNDATE, COMMENTS, CCC…}]`, `ITELINES:[{MTRL, QTY1, PRICE, DISC1PRC, DISC2PRC, CCCFLOORPRICE, CCCPREVPRICE}]`) and `getData` by FINDOC. Only the **read lists** above are needed as JS. |
 
-Offer row: `{ findoc, fincode, trdr, cccproject, cccversion, trndate, sumamnt, cccstatus, cccrevreason, cccclosed, cccsupportnotes, cccrequestedby, insdate, cccansweredby, cccansweredat, cccacknowledgedat, comments }`.
+Offer row: `{ findoc, fincode, trdr, cccproject, cccversion, trndate, sumamnt, cccstatus, cccrevreason, cccsupportnotes, cccrequestedby, insdate, cccansweredby, cccansweredat, cccacknowledgedat, comments }`.
 
 ## 8. Εκκρεμότητες ✔ — `SOTASK` series **3000** («ΕΚΚΡ», codes ΕΚΚΡ000001…) — decided 2026-11-10
 
@@ -318,7 +318,7 @@ getPendingArrivals empty afterwards. Test records left in place. (Since then the
 - prjtype 1 Νέο Ιατρείο 2 Αντικατάσταση 3 Δημόσιος διαγωνισμός · stage 1 Ενδιαφέρον 2 Προσφορά 3 Demo 4 Διαπραγμάτευση 5 Κερδισμένο 6 Χαμένο 7 Μερικώς · status 1 Ενεργό 2 Ολοκληρώθηκε
 - evtype 1 Δημιουργία 2 Αίτημα προσφοράς 3 Αποστολή προσφοράς 4 Follow-up 5 Αναθεώρηση 6 Κλείσιμο 7 Σχόλιο
 - follow-up contactmethod 1 Τηλέφωνο 2 Επίσκεψη 3 Email 4 Online · result 1 Θετικό 2 Αρνητικό 3 Αναμονή 4 Δεν απάντησε · nextaction 1 Νέο Follow-up 2 Demo 3 Αποστολή υλικού 4 Άλλο 5 Καμία
-- offer cccstatus 1 Αίτημα 2 Τιμολογήθηκε 3 Στάλθηκε · cccclosed 1 Ναι 2 Όχι 3 Μερικώς
+- offer cccstatus 1 Αίτημα 2 Τιμολογήθηκε 3 Στάλθηκε
 - doctor cccacttype 1 Ιδιώτης 2 Δημόσιος · cccrank 1 Ειδικευόμενος 2 Επιμελητής 3 Διευθυντής 4 Καθηγητής
 - task status 1 Ανοιχτή 2 Ολοκληρωμένη · source 1 χειροκίνητη 2 επίσκεψη 3 follow-up 4 αίτημα προσφοράς
 - crmrole 1 Πωλητής 2 Manager 3 Υποστήριξη
