@@ -207,6 +207,8 @@ export const el = {
     afm: "ΑΦΜ",
     rank: "Βαθμός",
     rankSelect: "Επιλέξτε…",
+    salesman: "Πωλητής",
+    salesmanNone: "Χωρίς πωλητή",
     consent: "Συγκατάθεση γιατρού",
     consentSigned: "Υπογεγραμμένη",
     consentMissing: "Δεν έχει υπογραφεί",

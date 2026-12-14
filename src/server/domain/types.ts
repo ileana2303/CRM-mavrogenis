@@ -35,7 +35,9 @@ export interface Doctor {
   hospitals: HospitalRef[];
   afm: string;
   rank?: DoctorRank;
-  ownerUserId: string;
+  /** TRDR.SALESMAN = a PRSN id ("" = none); name from api.crm.customers/getData salesman_prsn_name(2) */
+  salesmanId: string;
+  salesmanName?: string;
   /** SoftOne TRDR id once synced */
   softoneTrdr?: number;
   createdAt: string;

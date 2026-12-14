@@ -26,6 +26,9 @@ export interface S1CustomerRow {
   dRank?: number | string; // CCCDRANK id (master table CCCDRANK)
   dRankCode?: string; // CCCDRANK.code (1..4) when the script joins it
   salesman?: string | number;
+  /** PRSN name / name2 of `salesman` (his script, 2026-12-14) */
+  salesman_prsn_name?: string;
+  salesman_prsn_name2?: string;
   insDate?: string;
   updDate?: string;
   /** linked hospitals = detail CCCTRDTRDR (doctor TRDR → hospital TRDR in TRDREL), owner 2026-11-16 */
@@ -93,7 +96,8 @@ export function rowToDoctor(r: S1CustomerRow): Doctor {
     hospitals,
     afm: r.afm ?? "",
     rank: rankFromRow(r),
-    ownerUserId: r.salesman !== undefined && r.salesman !== null ? String(r.salesman) : "",
+    salesmanId: r.salesman !== undefined && r.salesman !== null ? String(r.salesman) : "",
+    salesmanName: [r.salesman_prsn_name, r.salesman_prsn_name2].filter(Boolean).join(" ") || undefined,
     softoneTrdr: Number(r.trdr),
     createdAt: s1Date(r.insDate) || new Date(0).toISOString(),
     updatedAt: s1Date(r.updDate) || s1Date(r.insDate) || new Date(0).toISOString(),
@@ -123,6 +127,7 @@ export function doctorToSetData(d: Partial<Doctor>, existing: HospitalRef[] = []
     ZIP: d.postalCode ?? "",
     CCCACTTYPE: d.activityType === "PRIVATE" ? 1 : d.activityType === "PUBLIC" ? 2 : null,
     CCCDRANK: d.rank ? Number(RANK_CODE[d.rank]) : null,
+    SALESMAN: d.salesmanId ? Number(d.salesmanId) : null,
     CCCISDOCTOR: 1,
   };
   const payload: Record<string, Array<Record<string, unknown>>> = {

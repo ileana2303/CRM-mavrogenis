@@ -93,6 +93,7 @@ export default async function HubPage({ params, searchParams }: { params: Promis
         <Info label={el.customer.email} value={doctor.email} href={doctor.email ? `mailto:${doctor.email}` : undefined} />
         <Info label={el.customer.afm} value={doctor.afm} />
         <Info label={el.customer.activityType} value={doctor.activityType ? el.enums.activityType[doctor.activityType] : ""} />
+        <Info label={el.customer.salesman} value={doctor.salesmanName ?? (doctor.salesmanId ? `#${doctor.salesmanId}` : "")} />
         <Info label={el.customer.rank} value={[doctor.rank ? el.enums.rank[doctor.rank] : "", (doctor.hospitals ?? []).map((h) => h.name).join(", ")].filter(Boolean).join(" · ")} />
       </section>
 
