@@ -68,7 +68,7 @@ export default async function OffersPage({ params, searchParams }: { params: Pro
                       {o.number}/V{o.version}
                     </span>
                   </td>
-                  <td className="text-right tabular-nums font-semibold">{fmtEur(o.total)}</td>
+                  <td className="text-right tabular-nums font-semibold">{fmtEur(o.total, true)}</td>
                   {/* CCCCRMSTATUSNAME from api.crm.offers/list; offers outside the CRM flow have none */}
                   <td>{o.crmStatusName && <Badge tone="blue">{o.crmStatusName}</Badge>}</td>
                   <td>
