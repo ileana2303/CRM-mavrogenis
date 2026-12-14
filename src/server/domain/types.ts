@@ -327,6 +327,8 @@ export interface Offer {
   date: string;
   title: string;
   status: OfferStatus;
+  /** CCCCRMSTATUSNAME as SoftOne sends it; absent on offers that carry no CRM status */
+  crmStatusName?: string;
   total: number;
   revisionReason?: string;
   closed?: OfferClosed;

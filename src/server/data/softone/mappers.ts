@@ -401,6 +401,7 @@ export interface S1OfferRow {
   cccproject?: number | string;
   cccversion?: number | string;
   ccccrmstatus?: number | string;
+  ccccrmstatusname?: string; // api.crm.offers/list: the status name SoftOne shows (any casing)
   cccrevreason?: string;
   cccclosed?: number | string;
   cccsupportnotes?: string;
@@ -443,6 +444,7 @@ export function rowToOffer(r: S1OfferRow): Offer {
     date: (r.trnDate ?? r.insDate ?? "").slice(0, 10),
     title: lines[0]?.productCode ? (r.itelines?.[0]?.mtrl_item_name ?? lines[0].productCode).slice(0, 60) : (r.fincode ?? ""),
     status,
+    crmStatusName: pickCol(r as unknown as Record<string, unknown>, "ccccrmstatusname"),
     total: num(r.netAmnt, num(r.sumAmnt)),
     revisionReason: r.cccrevreason || undefined,
     closed,
