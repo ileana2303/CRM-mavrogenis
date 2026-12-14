@@ -9,6 +9,7 @@ import { getSession } from "../../auth/session";
 import type { CheckIn, Doctor, MachineCatalog, MachineListKind, MachineRef, Salesperson, ProjectSummary, Task, User } from "../../domain/types";
 import type { DataProvider, DoctorSearch, TimelineSearchQuery } from "../provider";
 import { S1Client, S1Error, s1ConfigFromEnv } from "./client";
+import { sortParam } from "@/lib/sort";
 import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
 
 class NotImplemented extends Error {
@@ -260,7 +261,7 @@ export const softOneProvider: DataProvider = {
           trdr: Number(doctorId),
           page,
           pageSize: 100,
-          ...(sort ? { sort: `${sort.field} ${sort.dir}` } : {}),
+          ...(sort ? { sort: sortParam(sort) } : {}),
         };
         const res = await js<S1ProjectRow[]>("api.crm.customers", "projects", params);
         const rows = res.data ?? [];
@@ -309,9 +310,11 @@ export const softOneProvider: DataProvider = {
   },
   offers: {
     // Decided 2026-11-10: the doctor's tab shows offers of ALL series (read); the CRM writes only to series 7015.
-    async listByDoctor(doctorId) {
-      const res = await js<S1OfferRow[]>("api.crm.offers", "list", { trdr: Number(doctorId), page: 1, pageSize: 200 });
-      return (res.data ?? []).map(rowToOffer).sort((a, b) => b.date.localeCompare(a.date));
+    // With a sort SoftOne orders (before the 200-row page) and the CRM keeps that order; without one, newest first as before.
+    async listByDoctor(doctorId, sort) {
+      const res = await js<S1OfferRow[]>("api.crm.offers", "list", { trdr: Number(doctorId), page: 1, pageSize: 200, ...(sort ? { sort: sortParam(sort) } : {}) });
+      const offers = (res.data ?? []).map(rowToOffer);
+      return sort ? offers : offers.sort((a, b) => b.date.localeCompare(a.date));
     },
     async createForProject(o, salesmanId) {
       const cid = await clientId();
