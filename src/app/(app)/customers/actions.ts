@@ -8,7 +8,8 @@ import type { ActivityType, DoctorRank } from "@/server/domain/types";
 import { createDoctor, createMachineRef, customerTimeline, saveConsent, saveEquipment, updateDoctor, type DoctorInput } from "@/server/services/customer-service";
 import { recordVisit } from "@/server/services/visit-service";
 import { arrive, depart, departWithReport } from "@/server/services/checkin-service";
-import { addTask, closeWithNextAction, completeTask, logCall, reopenTask, taskTimeline } from "@/server/services/task-service";
+import { addTask, closeWithNextAction, completeTask, deleteTask, editTask, logCall, reopenTask, taskTimeline } from "@/server/services/task-service";
+import { listProjectSummaries } from "@/server/services/project-service";
 import { NEXT_ACTION_KINDS, type ActionKind, type MachineListKind, type MachineRef, type NextActionKind, type TimelineEntry } from "@/server/domain/types";
 import { setOfferClosed } from "@/server/services/offer-service";
 import type { ActionResult } from "@/components/action-form";
@@ -189,6 +190,61 @@ export async function toggleTaskAction(fd: FormData): Promise<ActionResult> {
   revalidatePath(`/customers/${doctorId}/pending`);
   revalidatePath("/my-day");
   redirect(backTo(fd, doctorId));
+}
+
+function afterTaskChange(doctorId: string) {
+  if (doctorId) revalidatePath(`/customers/${doctorId}/pending`);
+  revalidatePath("/my-day");
+  revalidatePath("/dashboard");
+}
+
+/** «Επεξεργασία» on a row: text, date (+ time), owner, project – only the item's owner (checked again on the server). */
+export async function editTaskAction(fd: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const id = str(fd, "id");
+  const doctorId = str(fd, "doctorId");
+  const kind = actionKind(fd, "itemKind");
+  const date = str(fd, "date");
+  const time = str(fd, "time");
+  if (!kind) return { error: `Άγνωστος τύπος ενέργειας: ${str(fd, "itemKind")}` };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: el.pending.editDateMissing };
+  if (kind !== "TASK" && !/^\d{2}:\d{2}$/.test(time)) return { error: el.pending.nextWhenMissing };
+  const title = str(fd, "title");
+  if (kind === "TASK" && !title) return { error: el.pending.editTitleMissing };
+  // a field the form didn't show (no salespeople / projects list) is kept as it is
+  const projectId = fd.has("projectId") ? str(fd, "projectId") : undefined;
+  if (projectId && !/^\d+$/.test(projectId)) return { error: `Μη έγκυρο project: ${projectId}` };
+  const failed = await attempt("edit task", () =>
+    editTask(id, doctorId, { title, date, time: kind === "TASK" ? undefined : time, ownerId: owner(fd), projectId }, user),
+  );
+  if (failed) return failed;
+  afterTaskChange(doctorId);
+  redirect(backTo(fd, doctorId));
+}
+
+/** «Διαγραφή» on a row: delData – permanent; only the item's owner (checked again on the server). */
+export async function deleteTaskAction(fd: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const id = str(fd, "id");
+  const doctorId = str(fd, "doctorId");
+  const failed = await attempt("delete task", () => deleteTask(id, doctorId, user));
+  if (failed) return failed;
+  afterTaskChange(doctorId);
+  redirect(backTo(fd, doctorId));
+}
+
+/** The customer's projects for the edit form where the page has none loaded («Η μέρα μου» spans customers). */
+export async function customerProjectsAction(doctorId: string): Promise<{ projects: Array<{ id: string; title: string; code: string; active: boolean }> } | { error: string }> {
+  await requireUser();
+  if (!/^\d+$/.test(doctorId)) return { error: "Λείπει ο πελάτης." };
+  try {
+    const rows = await listProjectSummaries(doctorId);
+    return { projects: rows.map((p) => ({ id: p.id, title: p.title, code: p.code, active: p.active })) };
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error("[customers] projects for task edit failed", e);
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** «→ Επόμενη ενέργεια» on a row: new SOCALL/SOEMAIL/SOMEETING, then the source item is closed on its own object. */
