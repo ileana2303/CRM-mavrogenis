@@ -13,19 +13,9 @@ export function taskView(t: Task): TaskStatusView {
 /** date then time – untimed tasks go before the timed items of the same day */
 const byWhen = (a: Task, b: Task) => (a.dueDate + (a.time ?? "")).localeCompare(b.dueDate + (b.time ?? ""));
 
-/**
- * The calendar: the chosen salespeople's items dated from..to (planned actions only – getPendings has no arrivals).
- * One getPendings per person, at most 4 at a time (SoftOne answers 503 to a burst).
- */
+/** The calendar: the chosen salespeople's items dated from..to (planned actions only – getPendings has no arrivals). */
 export async function calendarItems(prsns: string[], from: string, to: string): Promise<Task[]> {
-  const queue = [...new Set(prsns)];
-  const out: Task[] = [];
-  const worker = async () => {
-    for (let p = queue.shift(); p !== undefined; p = queue.shift()) out.push(...(await db().tasks.listForCalendar(p, from, to)));
-  };
-  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
-  const seen = new Set<string>();
-  return out.filter((t) => !seen.has(t.id) && seen.add(t.id)).sort(byWhen);
+  return (await db().tasks.listForCalendar([...new Set(prsns)], from, to)).sort(byWhen);
 }
 
 /** A customer's Εκκρεμότητες, calls, emails and meetings – every salesperson's (api.crm.actions/getPendings {trdr}). */

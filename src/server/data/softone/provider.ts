@@ -412,14 +412,13 @@ export const softOneProvider: DataProvider = {
       const res = await js<S1PendingRow[]>("api.crm.actions", "getPendings", { prsn: Number(prsn), actStatus: OPEN_STATUSES, ...(toDate ? { toDate } : {}) });
       return (res.data ?? []).map((r) => rowToTask(r, "", userId, pendingSeries())).filter((t): t is Task => !!t);
     },
-    // getPendings {prsn, fromDate, toDate}: tasks by DUEDATE, the rest by FROMDATE. The date filter is applied here too,
-    // so the calendar is right even if the script ignores fromDate (it had only toDate until 2026-12-14).
-    async listForCalendar(prsn, fromDate, toDate) {
-      if (!/^\d+$/.test(prsn)) throw new Error(`Μη έγκυρος πωλητής: ${prsn}`);
-      const res = await js<S1PendingRow[]>("api.crm.actions", "getPendings", { prsn: Number(prsn), actStatus: TASK_STATUSES, fromDate, toDate });
-      return (res.data ?? [])
-        .map((r) => rowToTask(r, "", prsn, pendingSeries()))
-        .filter((t): t is Task => !!t && t.dueDate >= fromDate && t.dueDate <= toDate);
+    // getPendings {prsn: "59,450", fromDate, finalDate} (script read 2026-12-14): prsn is an IN list; fromDate / finalDate
+    // bound DUEDATE on tasks (series 3000) and FROMDATE's day on the rest, both inclusive. Not toDate: on calls / emails /
+    // meetings it matches that one day only.
+    async listForCalendar(prsns, fromDate, toDate) {
+      if (!prsns.length || prsns.some((p) => !/^\d+$/.test(p))) throw new Error(`Μη έγκυροι πωλητές: ${prsns.join(",")}`);
+      const res = await js<S1PendingRow[]>("api.crm.actions", "getPendings", { prsn: prsns.join(","), actStatus: TASK_STATUSES, fromDate, finalDate: toDate });
+      return (res.data ?? []).map((r) => rowToTask(r, "", prsns[0], pendingSeries())).filter((t): t is Task => !!t);
     },
     async create(t) {
       const cid = await clientId();
