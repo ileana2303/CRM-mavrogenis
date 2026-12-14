@@ -3,7 +3,7 @@
  * Rows come with lowercase/camelCase SoftOne column names as produced by the scripts.
  */
 import { S1Error } from "./client";
-import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, TaskEdit, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, MachineRef, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferLine, OfferStatus, Product } from "../../domain/types";
+import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, TaskEdit, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, MachineRef, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectEdit, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferLine, OfferStatus, Product } from "../../domain/types";
 import { athensToIso, athensToday } from "../../../lib/athens";
 import { marksFromIds } from "./project-marks";
 
@@ -295,6 +295,22 @@ export function projectToSetData(p: NewS1Project, salesmanId?: string): Record<s
       },
     ],
   };
+}
+
+/**
+ * «Επεξεργασία» of a project → setData PRJC key = prjc, form _CRM_, header delta: only fields that differ from getData.
+ * No CODE / PRJCRM (the create-only ordering rule doesn't apply to an update – UNVERIFIED for PRJCATEGORY, 2026-12-14).
+ * Cleared notes / companies are sent as "" (text fields). Null = nothing changed.
+ */
+export function projectEditToSetData(e: ProjectEdit, current: ProjectDetail): Record<string, Array<Record<string, unknown>>> | null {
+  const h: Record<string, unknown> = {};
+  if (e.title !== current.title) h.NAME = e.title;
+  if (e.categoryId !== (current.category.id ?? "")) h.PRJCATEGORY = Number(e.categoryId);
+  if (e.stateId !== (current.state.id ?? "")) h.PRJSTATE = Number(e.stateId);
+  const marks = e.markIds.join(",");
+  if (marks !== current.marks.map((m) => m.id).join(",")) h.CCCMTRMARKS = marks;
+  if (e.notes !== current.notes) h.REMARKS = e.notes;
+  return Object.keys(h).length ? { PRJC: [h] } : null;
 }
 
 /**

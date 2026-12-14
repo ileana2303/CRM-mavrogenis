@@ -292,9 +292,12 @@ export interface NewS1Project {
   /** PRJSTATE id (api.crm/bootstrap prjc.prjState) */
   stateId: string;
   notes: string;
-  /** CCCMTRMARK ids of the brands offered → PRJC.CCCMTRMARKS "3,7,12" */
+  /** MTRCOMPANY ids of the companies offered → PRJC.CCCMTRMARKS "3,7,12" */
   markIds: string[];
 }
+
+/** «Επεξεργασία» of a project: the fields of «Νέο Project»; only what changed is sent */
+export type ProjectEdit = Omit<NewS1Project, "doctorId">;
 
 /** Selectable (isActive) project states / categories from api.crm/bootstrap prjc */
 export interface ProjectLookups {
