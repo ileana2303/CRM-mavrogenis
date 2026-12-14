@@ -34,7 +34,8 @@ export function NavLinks({ role, variant, compact = false, lastDoctorId }: { rol
   const customerHref = customerNavHref(pathname, rememberedDoctorId);
 
   if (role !== "SUPPORT") {
-    items.push({ href: "/dashboard", label: el.nav.daily, icon: "calendar", match: (p) => p.startsWith("/dashboard") });
+    items.push({ href: "/dashboard", label: el.nav.daily, icon: "chart", match: (p) => p.startsWith("/dashboard") });
+    items.push({ href: "/calendar", label: el.nav.calendar, icon: "calendar", match: (p) => p.startsWith("/calendar") });
     // «Πελάτης» → hub of the customer on screen, else last opened (cookie), else search
     items.push({ href: customerHref, label: el.nav.customer, icon: "search", match: (p) => p.startsWith("/customers") });
     items.push({ href: "/kpis", label: el.nav.kpis, icon: "trending", match: (p) => p.startsWith("/kpis") });
