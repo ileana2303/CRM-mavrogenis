@@ -256,12 +256,15 @@ export const softOneProvider: DataProvider = {
       const out: ProjectSummary[] = [];
       for (let page = 1; ; page++) {
         // sort "<field> <dir>" (e.g. "updDate desc"): SoftOne orders before paging; no sort → its default order
-        const res = await js<S1ProjectRow[]>("api.crm.customers", "projects", {
+        const params = {
           trdr: Number(doctorId),
           page,
           pageSize: 100,
           ...(sort ? { sort: `${sort.field} ${sort.dir}` } : {}),
-        });
+        };
+        // TEMP (2026-12-14): the whole request, clientID included, to test sort on SoftOne – remove after
+        console.log("[s1] POST /JS/api.crm.customers/projects", JSON.stringify({ clientID: await clientId(), ...params }, null, 2));
+        const res = await js<S1ProjectRow[]>("api.crm.customers", "projects", params);
         const rows = res.data ?? [];
         out.push(...rows.map((r) => rowToProjectSummary(r, lookups)));
         if (rows.length === 0 || out.length >= Number(res.totalCount ?? 0)) return out;
