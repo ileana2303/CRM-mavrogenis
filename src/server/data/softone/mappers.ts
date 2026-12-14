@@ -97,7 +97,8 @@ export function rowToDoctor(r: S1CustomerRow): Doctor {
     afm: r.afm ?? "",
     rank: rankFromRow(r),
     salesmanId: r.salesman !== undefined && r.salesman !== null ? String(r.salesman) : "",
-    salesmanName: [r.salesman_prsn_name, r.salesman_prsn_name2].filter(Boolean).join(" ") || undefined,
+    // any letter case: the list and getData scripts don't always agree
+    salesmanName: [pickCol(r as unknown as Record<string, unknown>, "salesman_prsn_name"), pickCol(r as unknown as Record<string, unknown>, "salesman_prsn_name2")].filter(Boolean).join(" ") || undefined,
     softoneTrdr: Number(r.trdr),
     createdAt: s1Date(r.insDate) || new Date(0).toISOString(),
     updatedAt: s1Date(r.updDate) || s1Date(r.insDate) || new Date(0).toISOString(),
