@@ -79,6 +79,7 @@ export function TimelineButton({
             <Timeline
               entries={result.entries}
               currentId={currentId}
+              chain={!!currentId}
               onChanged={(change, changedId) => (change === "deleted" && changedId === currentId ? setOpen(false) : reload())}
             />
           )}
