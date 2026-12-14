@@ -160,6 +160,8 @@ export interface TasksRepo {
   pendingsByDoctor(doctorId: string): Promise<{ tasks: Task[]; projects: ProjectSummary[] }>;
   /** the logged-in salesperson's open items across customers, dated up to `toDate` ("yyyy-mm-dd") when given */
   listByUser(userId: string, toDate?: string): Promise<Task[]>;
+  /** the calendar: one salesperson's items (open and done, not cancelled) dated fromDate..toDate ("yyyy-mm-dd") */
+  listForCalendar(prsn: string, fromDate: string, toDate: string): Promise<Task[]>;
   create(t: NewEntity<Task>): Promise<Task>;
   /** header delta on the item's own object – SOTASK unless `kind` says otherwise */
   update(id: string, patch: Partial<Task>, kind?: ActionKind): Promise<Task>;

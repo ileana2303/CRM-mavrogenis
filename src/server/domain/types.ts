@@ -396,6 +396,8 @@ export interface Task {
   series?: string;
   /** "hh:mm" (Athens) for scheduled calls/emails/meetings (FROMDATE); tasks have only a due date */
   time?: string;
+  /** meetings: "hh:mm" end (FINALDATE) when it is later the same day – the calendar block's length */
+  endTime?: string;
   /** whose item it is (ACTPRSN) – a customer's list shows every salesperson's items */
   ownerName?: string;
   /** on create: ACTPRSN to assign it to; absent = the logged-in salesperson */

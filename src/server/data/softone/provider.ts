@@ -412,6 +412,15 @@ export const softOneProvider: DataProvider = {
       const res = await js<S1PendingRow[]>("api.crm.actions", "getPendings", { prsn: Number(prsn), actStatus: OPEN_STATUSES, ...(toDate ? { toDate } : {}) });
       return (res.data ?? []).map((r) => rowToTask(r, "", userId, pendingSeries())).filter((t): t is Task => !!t);
     },
+    // getPendings {prsn, fromDate, toDate}: tasks by DUEDATE, the rest by FROMDATE. The date filter is applied here too,
+    // so the calendar is right even if the script ignores fromDate (it had only toDate until 2026-12-14).
+    async listForCalendar(prsn, fromDate, toDate) {
+      if (!/^\d+$/.test(prsn)) throw new Error(`Μη έγκυρος πωλητής: ${prsn}`);
+      const res = await js<S1PendingRow[]>("api.crm.actions", "getPendings", { prsn: Number(prsn), actStatus: TASK_STATUSES, fromDate, toDate });
+      return (res.data ?? [])
+        .map((r) => rowToTask(r, "", prsn, pendingSeries()))
+        .filter((t): t is Task => !!t && t.dueDate >= fromDate && t.dueDate <= toDate);
+    },
     async create(t) {
       const cid = await clientId();
       const prsn = await sessionPrsn();

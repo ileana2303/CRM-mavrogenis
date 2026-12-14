@@ -834,11 +834,22 @@ export function rowToTask(
     title: pickCol(r, "comments", "title") ?? "",
     dueDate: due.slice(0, 10),
     time: kind !== "TASK" && from ? from.slice(11, 16) : undefined,
+    endTime: meetingEnd(kind, from, pickCol(r, "finaldate")),
     kind,
     series: ser,
     status: st === TASK_STATUS_DONE ? "DONE" : "OPEN",
     source: "MANUAL",
   };
+}
+
+/**
+ * A meeting's end for the calendar: FINALDATE (getPendings, added by him 2026-12-14) when it falls later the same day.
+ * Only meetings have a length; on calls / emails FINALDATE is the moment SoftOne stamped them done, not an end.
+ */
+function meetingEnd(kind: ActionKind, from?: string, final?: string): string | undefined {
+  if (kind !== "MEETING" || !from || !final || final.slice(0, 10) !== from.slice(0, 10)) return undefined;
+  const end = final.slice(11, 16);
+  return /^\d{2}:\d{2}$/.test(end) && end > from.slice(11, 16) ? end : undefined;
 }
 
 /**
