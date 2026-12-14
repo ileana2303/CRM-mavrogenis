@@ -6,8 +6,21 @@ import { offerPrice, sum } from "./pricing";
 
 const now = () => new Date().toISOString();
 
-export function listOffersForDoctor(doctorId: string, sort?: OfferSort) {
-  return db().offers.listByDoctor(doctorId, sort);
+/** CCCCLOSED order: Ναι 1, Όχι 2, Μερικώς 3 (SoftOne's values); no answer always last */
+const CLOSED_RANK: Record<OfferClosed, number> = { YES: 1, NO: 2, PARTIAL: 3 };
+
+/**
+ * SoftOne sorts every column except «Κλειστή» (cccclosed), which the CRM sorts itself – his decision 2026-12-14.
+ * For it SoftOne gets no sort (newest first comes back), and ties keep that order.
+ */
+export async function listOffersForDoctor(doctorId: string, sort?: OfferSort) {
+  if (sort?.field !== "cccclosed") return db().offers.listByDoctor(doctorId, sort);
+  const offers = await db().offers.listByDoctor(doctorId);
+  const sign = sort.dir === "desc" ? -1 : 1;
+  return offers.sort((a, b) => {
+    if (!a.closed || !b.closed) return (a.closed ? 0 : 1) - (b.closed ? 0 : 1);
+    return sign * (CLOSED_RANK[a.closed] - CLOSED_RANK[b.closed]);
+  });
 }
 
 export function getOffer(id: string) {
