@@ -27,10 +27,14 @@ export async function middleware(req: NextRequest) {
   }
 
   const res = NextResponse.next();
-  // Remember the last opened customer so «Κεντρική Καρτέλα» in the nav goes straight there.
-  const m = pathname.match(/^\/customers\/([^/]+)/);
-  if (m && m[1] !== "new" && m[1] !== "results") {
-    res.cookies.set(LAST_DOCTOR_COOKIE, m[1], { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax" });
+  if (pathname === "/customers") {
+    // Back to search: drop last customer so nav and «τελευταίος» do not resume the previous one.
+    res.cookies.set(LAST_DOCTOR_COOKIE, "", { path: "/", maxAge: 0, sameSite: "lax" });
+  } else {
+    const m = pathname.match(/^\/customers\/([^/]+)/);
+    if (m && m[1] !== "new" && m[1] !== "results") {
+      res.cookies.set(LAST_DOCTOR_COOKIE, m[1], { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax" });
+    }
   }
   return res;
 }

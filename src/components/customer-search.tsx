@@ -48,6 +48,16 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
   const served = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!initialQ.trim()) {
+      try {
+        sessionStorage.removeItem(CACHE_KEY);
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [initialQ]);
+
+  useEffect(() => {
     const term = initialQ.trim();
     if (term.length < 2) return;
     const cached = readCache();
