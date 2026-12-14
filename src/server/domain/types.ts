@@ -200,6 +200,15 @@ export interface ProjectSummary {
   updatedAt: string;
 }
 
+/** Columns api.crm.customers/projects can sort on: the row keys it returns */
+export const PROJECT_SORT_FIELDS = ["code", "name", "prjCategory", "prjState", "insDate", "updDate"] as const;
+export type ProjectSortField = (typeof PROJECT_SORT_FIELDS)[number];
+/** Sent to SoftOne as `sort: "<field> <dir>"`, e.g. "updDate desc"; SoftOne does the sorting */
+export interface ProjectSort {
+  field: ProjectSortField;
+  dir: "asc" | "desc";
+}
+
 /** An offer linked to a project (getData PRJC _CRM_ → VOPPOFFS) */
 export interface ProjectOffer {
   id: string;
