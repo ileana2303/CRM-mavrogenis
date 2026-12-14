@@ -1,13 +1,13 @@
 import { athensToday } from "@/lib/athens";
 import { db } from "../data";
 import type { Session } from "../auth/jwt";
-import type { Offer, OfferClosed } from "../domain/types";
+import type { Offer, OfferClosed, OfferSort } from "../domain/types";
 import { offerPrice, sum } from "./pricing";
 
 const now = () => new Date().toISOString();
 
-export function listOffersForDoctor(doctorId: string) {
-  return db().offers.listByDoctor(doctorId);
+export function listOffersForDoctor(doctorId: string, sort?: OfferSort) {
+  return db().offers.listByDoctor(doctorId, sort);
 }
 
 export function getOffer(id: string) {

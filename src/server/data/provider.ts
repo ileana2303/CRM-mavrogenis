@@ -14,6 +14,7 @@ import type {
   Equipment,
   FollowUp,
   Offer,
+  OfferSort,
   Product,
   Project,
   ProjectEvent,
@@ -133,7 +134,8 @@ export interface ProjectsRepo {
 }
 
 export interface OffersRepo {
-  listByDoctor(doctorId: string): Promise<Offer[]>;
+  /** api.crm.offers/list {trdr, sort?}: with a sort, SoftOne's order; without, newest first */
+  listByDoctor(doctorId: string, sort?: OfferSort): Promise<Offer[]>;
   listByProject(projectId: string): Promise<Offer[]>;
   listByRequester(userId: string): Promise<Offer[]>;
   listAll(): Promise<Offer[]>;

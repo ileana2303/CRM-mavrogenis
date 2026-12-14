@@ -8,7 +8,8 @@ import { listProjectSummaries } from "@/server/services/project-service";
 import { SOON } from "@/lib/features";
 import { ComingSoon } from "@/components/coming-soon";
 import { SortTh } from "@/components/sort-th";
-import { PROJECT_SORT_FIELDS, type ProjectSort, type ProjectSortField } from "@/server/domain/types";
+import { PROJECT_SORT_FIELDS } from "@/server/domain/types";
+import { parseSort } from "@/lib/sort";
 
 export const metadata = { title: el.projects.title };
 
@@ -27,9 +28,7 @@ export default async function ProjectsPage({
   const { saved, sort: sortField, dir } = await searchParams;
   if (SOON.projectList) return <ComingSoon title={metadata.title} backHref={`/customers/${id}`} />;
   // only known columns reach SoftOne; anything else → no sort (SoftOne's default order)
-  const sort: ProjectSort | undefined = PROJECT_SORT_FIELDS.includes(sortField as ProjectSortField)
-    ? { field: sortField as ProjectSortField, dir: dir === "desc" ? "desc" : "asc" }
-    : undefined;
+  const sort = parseSort(PROJECT_SORT_FIELDS, sortField, dir);
   const basePath = `/customers/${id}/projects`;
   const [doctor, projects] = await Promise.all([getDoctor(id), listProjectSummaries(id, sort)]);
   if (!doctor) notFound();
