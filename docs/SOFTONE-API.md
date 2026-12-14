@@ -180,11 +180,12 @@ revision (in place vs new version), approval by support first.
 ### Read lists
 | fn | params | row |
 |---|---|---|
-| `list` | `trdr?`, `project?`, `requestedby?`, `cccstatus?` (support queue = 1) | offer row with `lines[]` |
-| `getData` | `findoc` | offer row with `lines[]` |
+| `list` | `trdr?`, `page`, `pageSize`, `sort?` (SOSOURCE 1351 / TFPRMS 202, all series; default order TRNDATE, FINDOC) | list row, no lines |
+| `getData` | `findoc` | header + `itelines[]` (SODTYPE 51) + `srvlines[]` (SODTYPE 52) |
 | ~~`create`~~ / ~~`update`~~ | — | **Not needed**: the CRM uses standard `setData` on `SALDOC` (`SALDOC:[{SERIES:7015, TRDR, TRNDATE, COMMENTS, CCC…}]`, `ITELINES:[{MTRL, QTY1, PRICE, DISC1PRC, DISC2PRC, CCCFLOORPRICE, CCCPREVPRICE}]`) and `getData` by FINDOC. Only the **read lists** above are needed as JS. |
 
-Offer row: `{ findoc, fincode, trdr, cccproject, cccversion, trndate, sumamnt, cccstatus, cccrevreason, cccsupportnotes, cccrequestedby, insdate, cccansweredby, cccansweredat, cccacknowledgedat, comments }`.
+List row (script read 2026-12-14): `{ findoc, trnDate, fincode, series, trdr, trdr_customer_code, trdr_customer_name, netAmnt, vatAmnt, sumAmnt, insDate, updDate, CCCCRMSTATUS, CCCCRMSTATUSNAME }`.
+getData row: `{ findoc, trnDate, fincode, trdr, trdr_customer_code, trdr_customer_name, itelines, srvlines, netAmnt, vatAmnt, sumAmnt, insDate, updDate }`.
 
 ## 8. Εκκρεμότητες ✔ — `SOTASK` series **3000** («ΕΚΚΡ», codes ΕΚΚΡ000001…) — decided 2026-11-10
 

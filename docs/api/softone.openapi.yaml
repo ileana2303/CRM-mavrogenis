@@ -1434,6 +1434,7 @@ components:
         netAmnt: {}
         vatAmnt: {}
         sumAmnt: {}
-        ccccrmstatusname: { type: string, description: "CCCCRMSTATUSNAME, shown in the Κατάσταση column (read case-insensitively)" }
+        CCCCRMSTATUS: { description: "FINDOC.CCCCRMSTATUS (upper case in the row)" }
+        CCCCRMSTATUSNAME: { type: string, description: "CCCCRMSTATUS.NAME, shown in the Κατάσταση column (the app reads it case-insensitively)" }
         insDate: { type: string }
         updDate: { type: string }
