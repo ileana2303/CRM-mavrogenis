@@ -17,6 +17,7 @@ import type {
   Product,
   Project,
   ProjectEvent,
+  ProjectSort,
   ProjectSummary,
   ProjectDetail,
   NewS1Project,
@@ -105,8 +106,8 @@ export interface VisitsRepo {
 
 export interface ProjectsRepo {
   listByDoctor(doctorId: string): Promise<Project[]>;
-  /** api.crm.customers/projects {trdr} – the doctor's PRJC rows */
-  summariesByDoctor(doctorId: string): Promise<ProjectSummary[]>;
+  /** api.crm.customers/projects {trdr, sort?} – the doctor's PRJC rows, in SoftOne's order */
+  summariesByDoctor(doctorId: string, sort?: ProjectSort): Promise<ProjectSummary[]>;
   /** api.crm.projects/getTimeline {prjc}: actions and offers on the project, newest first */
   timeline(projectId: string): Promise<TimelineEntry[]>;
   /** api.crm.projects/search — unified CRM + sales timeline (CRM_TIMELINE) */

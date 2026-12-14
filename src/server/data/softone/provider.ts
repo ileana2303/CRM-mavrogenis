@@ -250,12 +250,18 @@ export const softOneProvider: DataProvider = {
       const cid = await clientId();
       await s1.setData(cid, "PRJC", { PRJC: [{ PRJSTATE: Number(stateId) }] }, Number(id), CRM_FORM);
     },
-    async summariesByDoctor(doctorId) {
+    async summariesByDoctor(doctorId, sort) {
       const prjc = (await bootstrap()).prjc ?? {};
       const lookups = { states: nameById(prjc.prjState), categories: nameById(prjc.prjCategory) };
       const out: ProjectSummary[] = [];
       for (let page = 1; ; page++) {
-        const res = await js<S1ProjectRow[]>("api.crm.customers", "projects", { trdr: Number(doctorId), page, pageSize: 100 });
+        // sort "<field> <dir>" (e.g. "updDate desc"): SoftOne orders before paging; no sort → its default order
+        const res = await js<S1ProjectRow[]>("api.crm.customers", "projects", {
+          trdr: Number(doctorId),
+          page,
+          pageSize: 100,
+          ...(sort ? { sort: `${sort.field} ${sort.dir}` } : {}),
+        });
         const rows = res.data ?? [];
         out.push(...rows.map((r) => rowToProjectSummary(r, lookups)));
         if (rows.length === 0 || out.length >= Number(res.totalCount ?? 0)) return out;

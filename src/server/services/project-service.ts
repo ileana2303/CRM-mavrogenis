@@ -9,6 +9,7 @@ import type {
   OfferLine,
   Project,
   ProjectLine,
+  ProjectSort,
   ProjectType,
 } from "../domain/types";
 import { offerPrice, sum } from "./pricing";
@@ -90,8 +91,8 @@ export function projectLookups() {
 }
 
 /** The doctor's projects as SoftOne lists them (code, title, active) – what the project list shows today. */
-export function listProjectSummaries(doctorId: string) {
-  return db().projects.summariesByDoctor(doctorId);
+export function listProjectSummaries(doctorId: string, sort?: ProjectSort) {
+  return db().projects.summariesByDoctor(doctorId, sort);
 }
 
 /** Actions and offers on the project (api.crm.projects/getTimeline), newest first. */
