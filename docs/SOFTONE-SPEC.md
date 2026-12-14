@@ -137,7 +137,6 @@ Header (`FINDOC`) custom fields:
 | `CCCVERSION` | int | 1, 2, 3… |
 | `CCCCRMSTATUS` | int | 1 = Αίτημα, 2 = Τιμολογήθηκε (Support), 3 = Στάλθηκε |
 | `CCCREVREASON` | memo | Αιτιολογία αναθεώρησης (required by the app for V2+) |
-| `CCCCLOSED` | int, nullable | 1 Ναι, 2 Όχι, 3 Μερικώς |
 | `CCCSUPPORTNOTES` | memo | notes Support returns with the price |
 | `CCCREQUESTEDBY` | link → USERS | salesperson |
 | `CCCANSWEREDBY` / `CCCANSWEREDAT` | link → USERS / datetime | Support |
@@ -182,7 +181,7 @@ Detail **`CCCCRMOFFERLINE`**
 | `DISC2` | decimal % |
 | `PRICE` | decimal |
 
-Alternative you may prefer: use a real **SALDOC** series «Προσφορά CRM» with custom header fields `CCCPROJECT`, `CCCVERSION`, `CCCSTATUS`, `CCCREVREASON`, `CCCCLOSED` and line field `CCCFLOORPRICE`. Standard `MTRLINES.QTY1 / PRICE / DISC1PRC / DISC2PRC / LINEVAL` cover the rest. If you choose this, say so; the adapter changes, the app does not.
+Alternative you may prefer: use a real **SALDOC** series «Προσφορά CRM» with custom header fields `CCCPROJECT`, `CCCVERSION`, `CCCSTATUS`, `CCCREVREASON` and line field `CCCFLOORPRICE`. Standard `MTRLINES.QTY1 / PRICE / DISC1PRC / DISC2PRC / LINEVAL` cover the rest. If you choose this, say so; the adapter changes, the app does not.
 
 ### 2.5 `CCCCRMFOLLOWUP` — Follow-up (slide 16)
 | Field | Type |
