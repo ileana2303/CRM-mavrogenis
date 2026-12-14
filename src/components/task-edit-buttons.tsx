@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { el } from "@/lib/i18n/el";
 import type { Task } from "@/server/domain/types";
 import { customerProjectsAction, deleteTaskAction, editTaskAction } from "@/app/(app)/customers/actions";
@@ -24,30 +25,53 @@ const iconBtn = "btn-ghost min-h-9 min-w-9 px-2 text-sm";
 /**
  * «Επεξεργασία» (pencil) and «Διαγραφή» (trash) on a pending row – shown to the item's owner only; the server checks
  * again. Edit = text, date (+ time for calls/emails/meetings), owner, project. Delete = delData, permanent.
+ * After a save the modal closes and the page reloads its data; `onChanged` tells a parent (the history modal) too.
  */
-export function TaskEditButtons({ task, back, projects }: { task: Task; back?: string; projects?: EditProject[] }) {
+export type TaskChange = "edited" | "deleted";
+export function TaskEditButtons({
+  task,
+  projects,
+  linked,
+  onChanged,
+}: {
+  task: Task;
+  projects?: EditProject[];
+  /** shown in a history chain of several actions: deleting it leaves the others pointing at nothing */
+  linked?: boolean;
+  onChanged?: (change: TaskChange) => void;
+}) {
   return (
     <>
-      <EditTaskButton task={task} back={back} projects={projects} />
-      <DeleteTaskButton task={task} back={back} />
+      <EditTaskButton task={task} projects={projects} onChanged={onChanged} />
+      <DeleteTaskButton task={task} linked={linked} onChanged={onChanged} />
     </>
   );
 }
 
-function Hidden({ task, back }: { task: Task; back?: string }) {
+function Hidden({ task }: { task: Task }) {
   return (
     <>
       <input type="hidden" name="id" value={task.id} />
       <input type="hidden" name="doctorId" value={task.doctorId} />
       <input type="hidden" name="itemKind" value={task.kind ?? "TASK"} />
-      {back && <input type="hidden" name="back" value={back} />}
     </>
   );
 }
 
-function EditTaskButton({ task, back, projects: given }: { task: Task; back?: string; projects?: EditProject[] }) {
+/** close the modal, reload the page's server data, tell the parent */
+function useDone(setOpen: (o: boolean) => void, change: TaskChange, onChanged?: (c: TaskChange) => void) {
+  const router = useRouter();
+  return () => {
+    setOpen(false);
+    router.refresh();
+    onChanged?.(change);
+  };
+}
+
+function EditTaskButton({ task, projects: given, onChanged }: { task: Task; projects?: EditProject[]; onChanged?: (c: TaskChange) => void }) {
   const kind = task.kind ?? "TASK";
   const [open, setOpen] = useState(false);
+  const done = useDone(setOpen, "edited", onChanged);
   const [projectId, setProjectId] = useState(task.projectId ?? "");
   const [loaded, setLoaded] = useState<EditProject[] | null>(given ?? null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -80,8 +104,8 @@ function EditTaskButton({ task, back, projects: given }: { task: Task; back?: st
         <Icon.pen size={18} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={el.pending.editTitle}>
-        <ActionForm action={editTaskAction} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
-          <Hidden task={task} back={back} />
+        <ActionForm action={editTaskAction} onDone={done} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
+          <Hidden task={task} />
           <Field label={kind === "TASK" ? el.pending.newTitle : el.pending.nextComments} required={kind === "TASK"}>
             <textarea name="title" className="input min-h-20" required={kind === "TASK"} defaultValue={task.title} />
           </Field>
@@ -121,18 +145,20 @@ function EditTaskButton({ task, back, projects: given }: { task: Task; back?: st
   );
 }
 
-function DeleteTaskButton({ task, back }: { task: Task; back?: string }) {
+function DeleteTaskButton({ task, linked, onChanged }: { task: Task; linked?: boolean; onChanged?: (c: TaskChange) => void }) {
   const [open, setOpen] = useState(false);
+  const done = useDone(setOpen, "deleted", onChanged);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`${iconBtn} text-danger-600`} aria-label={el.pending.delete} title={el.pending.delete}>
         <Icon.trash size={18} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={el.pending.deleteTitle}>
-        <ActionForm action={deleteTaskAction} className="flex flex-col gap-4 px-5 pb-5 pt-2 text-left">
-          <Hidden task={task} back={back} />
+        <ActionForm action={deleteTaskAction} onDone={done} className="flex flex-col gap-4 px-5 pb-5 pt-2 text-left">
+          <Hidden task={task} />
           <p className="font-medium text-slate-900 line-clamp-3">{task.title || el.timeline.kinds[task.kind ?? "TASK"]}</p>
           <p className="text-sm text-red-800">{el.pending.deleteWarn}</p>
+          {linked && <p className="text-sm text-red-800">{el.pending.deleteLinkedWarn}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
               Άκυρο

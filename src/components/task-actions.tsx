@@ -31,7 +31,7 @@ export function TaskActions({
   const mine = !!task.userId && task.userId === meId;
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
-      {mine && <TaskEditButtons task={task} back={back} projects={editProjects} />}
+      {mine && <TaskEditButtons task={task} projects={editProjects} />}
       <ActionForm action={toggleTaskAction}>
         <input type="hidden" name="id" value={task.id} />
         <input type="hidden" name="doctorId" value={task.doctorId} />

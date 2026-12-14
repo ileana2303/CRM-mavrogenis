@@ -10,15 +10,18 @@ export type ActionResult = { error?: string } | void;
  * alert on top of the page and the form stays exactly as typed – no error page, no reset (a plain `<form action>` would
  * reset its fields after the action, so this submits through onSubmit). Success = the action redirects.
  * A submit button may carry `formAction`-like intent via `name="intent" value="…"`; it is added to the FormData.
+ * An action that answers without redirecting calls `onDone` (e.g. close the modal it sits in).
  */
 export function ActionForm({
   action,
   children,
   className,
+  onDone,
 }: {
   action: (fd: FormData) => Promise<ActionResult>;
   children: ReactNode;
   className?: string;
+  onDone?: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -37,6 +40,7 @@ export function ActionForm({
           start(async () => {
             const res = await action(fd);
             if (res && res.error) setError(res.error);
+            else onDone?.();
           });
         }}
       >
