@@ -36,15 +36,15 @@ export function ReviseEditor({ lines }: { lines: ProjectLine[] }) {
                 <td className="pt-4">{l.lineNo}</td>
                 <td className="pt-4 font-mono">{l.productCode}</td>
                 <td className="pt-4 text-right">{l.qty}</td>
-                <td className="pt-4 text-right tabular-nums">{fmtEur(l.floorPrice)}</td>
-                <td className="pt-4 text-right tabular-nums text-[var(--muted)]">{fmtEur(l.offerPrice)}</td>
+                <td className="pt-4 text-right tabular-nums">{fmtEur(l.floorPrice, true)}</td>
+                <td className="pt-4 text-right tabular-nums text-[var(--muted)]">{fmtEur(l.offerPrice, true)}</td>
                 <td>
                   <PctInput value={rows[i].discountPct} onChange={(v) => update(i, { discountPct: v })} />
                 </td>
                 <td>
                   <PctInput value={rows[i].specialDiscountPct} onChange={(v) => update(i, { specialDiscountPct: v })} />
                 </td>
-                <td className={`pt-4 text-right font-semibold tabular-nums ${newPrices[i] < l.offerPrice ? "text-danger-600" : ""}`}>{fmtEur(newPrices[i])}</td>
+                <td className={`pt-4 text-right font-semibold tabular-nums ${newPrices[i] < l.offerPrice ? "text-danger-600" : ""}`}>{fmtEur(newPrices[i], true)}</td>
               </tr>
             ))}
           </tbody>
@@ -53,9 +53,9 @@ export function ReviseEditor({ lines }: { lines: ProjectLine[] }) {
               <td colSpan={4} className="text-right font-semibold">
                 {el.app.total}
               </td>
-              <td className="text-right tabular-nums text-[var(--muted)]">{fmtEur(sum(lines.map((l) => l.offerPrice)))}</td>
+              <td className="text-right tabular-nums text-[var(--muted)]">{fmtEur(sum(lines.map((l) => l.offerPrice)), true)}</td>
               <td colSpan={2} />
-              <td className="text-right font-bold tabular-nums">{fmtEur(sum(newPrices))}</td>
+              <td className="text-right font-bold tabular-nums">{fmtEur(sum(newPrices), true)}</td>
             </tr>
           </tfoot>
         </table>
@@ -67,7 +67,7 @@ export function ReviseEditor({ lines }: { lines: ProjectLine[] }) {
             <div className="col-span-2 flex justify-between text-sm">
               <span className="font-mono font-semibold">{l.productCode}</span>
               <span className="text-[var(--muted)]">
-                ×{l.qty} · Floor {fmtEur(l.floorPrice)}
+                ×{l.qty} · Floor {fmtEur(l.floorPrice, true)}
               </span>
             </div>
             <label>
@@ -80,17 +80,17 @@ export function ReviseEditor({ lines }: { lines: ProjectLine[] }) {
             </label>
             <div className="text-sm">
               <span className="block text-[var(--muted)]">{el.revise.prevPrice}</span>
-              <span className="tabular-nums">{fmtEur(l.offerPrice)}</span>
+              <span className="tabular-nums">{fmtEur(l.offerPrice, true)}</span>
             </div>
             <div className="text-sm text-right">
               <span className="block text-[var(--muted)]">{el.revise.newPrice}</span>
-              <span className="font-bold tabular-nums">{fmtEur(newPrices[i])}</span>
+              <span className="font-bold tabular-nums">{fmtEur(newPrices[i], true)}</span>
             </div>
           </div>
         ))}
         <div className="flex justify-between items-center px-1">
           <span className="font-semibold">{el.app.total}</span>
-          <span className="font-bold tabular-nums text-lg">{fmtEur(sum(newPrices))}</span>
+          <span className="font-bold tabular-nums text-lg">{fmtEur(sum(newPrices), true)}</span>
         </div>
       </div>
     </div>

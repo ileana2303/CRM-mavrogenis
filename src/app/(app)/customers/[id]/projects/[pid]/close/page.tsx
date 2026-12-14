@@ -29,7 +29,7 @@ export default async function ClosePage({ params }: { params: Promise<{ id: stri
           {el.projects.project}: <b>{project.title}</b> • {el.customer.doctorPrefix}: <b>{doctorFullName(doctor)}</b> • {el.projects.projectCode}: <b className="font-mono">{project.code}</b>
         </div>
         <div className="text-[var(--muted)]">
-          {el.projects.lastOffer}: {fmtDate(project.lastOfferDate)} | {el.close.value}: {fmtEur(project.value)} | {el.projects.status}:{" "}
+          {el.projects.lastOffer}: {fmtDate(project.lastOfferDate)} | {el.close.value}: {fmtEur(project.value, true)} | {el.projects.status}:{" "}
           {project.status === "ACTIVE" ? el.close.statusActive : el.close.statusDone}
         </div>
       </div>
@@ -48,7 +48,7 @@ export default async function ClosePage({ params }: { params: Promise<{ id: stri
               </div>
               <div className="text-right">
                 <span className="text-xs text-[var(--muted)]">{el.close.value}</span>
-                <div className="font-bold tabular-nums">{fmtEur(l.offerPrice)}</div>
+                <div className="font-bold tabular-nums">{fmtEur(l.offerPrice, true)}</div>
               </div>
             </div>
             <Field label={el.close.closing}>
