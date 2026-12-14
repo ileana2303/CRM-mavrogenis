@@ -194,10 +194,12 @@ getData row: `{ findoc, trnDate, fincode, trdr, trdr_customer_code, trdr_custome
 | create | `setData` object `SOTASK`, `{ "SOACTION": [{ "SERIES": 3000, "TRDR", "PRJC"?: <project, optional>, "ACTPRSN": <prsn>, "COMMENTS": <ενέργεια>, "DUEDATE": "yyyy-mm-dd" (προθεσμία), "ACTSTATUS": 1 }] }` — verified (9179, deleted) |
 | complete / reopen | `setData` **on the item's own object** (SOTASK / SOCALL / SOEMAIL / SOMEETING), `key: <soaction>`, `{ "SOACTION": [{ "ACTSTATUS": 3 }] }` (1 to reopen) — verified on SOTASK |
 | read (customer) | `api.crm.actions/getPendings` `{ trdr, actStatus }` (no `prsn` → every salesperson's items) + top-level `projects` array (the picker) |
-| read («Η μέρα μου») | `api.crm.actions/getPendings` `{ prsn, actStatus: "0,1,2,5,6", toDate: "yyyy-mm-dd" }` → open items dated ≤ toDate, all customers |
+| read («Η μέρα μου») | `api.crm.actions/getPendings` `{ prsn, actStatus: "0,1,2,5,6", toDate: "yyyy-mm-dd" }` → open items, all customers: tasks with DUEDATE ≤ toDate, calls / emails / meetings only **on** toDate (the script's `=`) |
+| read («Ημερολόγιο») | `api.crm.actions/getPendings` `{ prsn: "59,450", actStatus: "0,1,2,3,5,6", fromDate, finalDate }` → tasks by DUEDATE, the rest by the day of FROMDATE, both bounds inclusive; `prsn` is an IN list |
 
 Row (extended 2026-11-19): `{ soaction, soredir, series, trdr?, trdr_customer_code, trdr_customer_name, prjc?, prjc_prjc_code?,
-prjc_prjc_name?, actStatus, comments?, dueDate? (tasks), fromDate, actPrsn?, actPrsn_prsnin_name, actPrsn_prsnin_name2 }`.
+prjc_prjc_name?, actStatus, comments?, dueDate? (tasks), fromDate, finalDate? (2026-12-14), actPrsn?, actPrsn_prsnin_name, actPrsn_prsnin_name2 }`.
+- `finalDate` = a meeting's end when it is later the same day (the calendar block); on calls / emails it is SoftOne's done stamp.
 - Type from `soredir`: 1 call (SOCALL), 2 meeting (SOMEETING), 3 task (SOTASK), 4 email (SOEMAIL; also by series 1003). An
   unknown soredir is an error on purpose – tell me the object and I add it.
 - Date: tasks use `dueDate` (else `fromDate`), the others `fromDate` (date + time).
