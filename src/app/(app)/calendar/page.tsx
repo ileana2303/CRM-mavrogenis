@@ -6,6 +6,7 @@ import { requireUser } from "@/server/auth/current-user";
 import { calendarItems } from "@/server/services/task-service";
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
 import { CalendarBody } from "@/components/calendar/calendar-body";
+import { CalendarFrame } from "@/components/calendar/calendar-frame";
 
 export const metadata = { title: el.calendar.title };
 
@@ -41,7 +42,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   }
 
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
+    <CalendarFrame>
       <CalendarToolbar view={view} date={date} today={today} people={people} meId={meId} />
       {error ? (
         <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -51,6 +52,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       ) : (
         <CalendarBody view={view} date={date} days={days} today={today} items={items} meId={meId} back={back} manyPeople={people.length > 1} />
       )}
-    </div>
+    </CalendarFrame>
   );
 }
