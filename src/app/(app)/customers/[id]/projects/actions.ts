@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/current-user";
 import type { ActionKind, FollowUpContactMethod, FollowUpResult, NextAction, OfferCalc, ProductHit, ProjectType } from "@/server/domain/types";
-import { addFollowUp, closeProject, createProject, createProjectForDoctor, calculateOfferForProject, createOfferForProject, getProject, projectTimeline, searchProducts, setProjectState, requestOffer, reviseOffer } from "@/server/services/project-service";
+import { createProjectCompany, addFollowUp, closeProject, createProject, createProjectForDoctor, calculateOfferForProject, createOfferForProject, getProject, projectTimeline, searchProducts, setProjectState, requestOffer, reviseOffer } from "@/server/services/project-service";
 import { getOffer, markOfferSent } from "@/server/services/offer-service";
 import { completeTask, withOwnTasks } from "@/server/services/task-service";
 import type { ActionResult } from "@/components/action-form";
@@ -143,6 +143,21 @@ export async function createProjectRequestOfferAction(fd: FormData) {
  * «Νέο Project» → setData PRJC (form _CRM_); back to the doctor's project list. A refusal (missing field, SoftOne error)
  * comes back as `{ error }` so the form keeps what was typed (ActionForm shows it as an alert).
  */
+/** «+ Νέα εταιρεία» in the project's companies: the new (or same-named existing) MTRCOMPANY, or SoftOne's refusal. */
+export async function createProjectCompanyAction(name: string): Promise<{ ref: { id: string; name: string } } | { error: string }> {
+  await requireUser();
+  const clean = name.trim();
+  if (!clean) return { error: el.equipment.newNameMissing };
+  try {
+    const { ref } = await createProjectCompany(clean);
+    return { ref: { id: ref.id, name: ref.name } };
+  } catch (e) {
+    unstable_rethrow(e); // expired session → /login
+    console.error("[projects] create company failed", e);
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 export async function createS1ProjectAction(fd: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const doctorId = str(fd, "doctorId");

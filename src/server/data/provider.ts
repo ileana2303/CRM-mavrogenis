@@ -188,6 +188,8 @@ export interface StatsRepo {
   /** «+ Νέα …» in the equipment pickers: adds to a catalog list (or returns the entry of the same name) */
   createMachineRef(kind: MachineListKind, name: string, markId?: string): Promise<{ ref: MachineRef; existing: boolean }>;
   projectLookups(): Promise<ProjectLookups>;
+  /** «+ Νέα εταιρεία» on a project: api.crm/setMtrCompanies {name} → the new (or same-named existing) company */
+  createProjectCompany(name: string): Promise<{ ref: MachineRef; existing: boolean }>;
   /** api.crm/bootstrap `prsns` – who an action can be assigned to (ACTPRSN) */
   salespeople(): Promise<Salesperson[]>;
   /** api.crm.products/list {q}: the first `limit` matches and how many there are in all */

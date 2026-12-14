@@ -359,6 +359,7 @@ export const el = {
     addMark: "Προσθήκη εταιρείας…",
     removeMark: "Αφαίρεση εταιρείας",
     noMarks: "Δεν υπάρχουν εταιρείες στο SoftOne.",
+    newCompany: "Νέα εταιρεία",
     requiredError: "Συμπληρώστε τίτλο, τύπο και στάδιο.",
     created: "Το project δημιουργήθηκε.",
     inactive: "Ανενεργό",

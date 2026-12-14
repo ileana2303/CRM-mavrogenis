@@ -90,6 +90,11 @@ export function projectLookups() {
   return db().stats.projectLookups();
 }
 
+/** «+ Νέα εταιρεία» in a project's companies (api.crm/setMtrCompanies) */
+export function createProjectCompany(name: string) {
+  return db().stats.createProjectCompany(name);
+}
+
 /** The doctor's projects as SoftOne lists them (code, title, active) – what the project list shows today. */
 export function listProjectSummaries(doctorId: string, sort?: ProjectSort) {
   return db().projects.summariesByDoctor(doctorId, sort);

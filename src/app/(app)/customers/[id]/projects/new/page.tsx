@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { el } from "@/lib/i18n/el";
 import { DictationTextarea } from "@/components/dictation-textarea";
 import { Select } from "@/components/select";
-import { doctorFullName, getDoctor, machineCatalog } from "@/server/services/customer-service";
+import { doctorFullName, getDoctor } from "@/server/services/customer-service";
 import { MarkPicker } from "@/components/mark-picker";
 import { projectLookups } from "@/server/services/project-service";
 import { createS1ProjectAction } from "../actions";
@@ -21,7 +21,7 @@ export const metadata = { title: el.projects.newTitle };
 export default async function NewProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (SOON.projectCreate) return <ComingSoon title={metadata.title} backHref={`/customers/${id}`} />;
-  const [doctor, lookups, catalog] = await Promise.all([getDoctor(id), projectLookups(), machineCatalog()]);
+  const [doctor, lookups] = await Promise.all([getDoctor(id), projectLookups()]);
   if (!doctor) notFound();
   const firstState = lookups.states[0]?.id ?? "";
 
@@ -59,7 +59,7 @@ export default async function NewProjectPage({ params }: { params: Promise<{ id:
           <Select name="stateId" defaultValue={firstState} options={lookups.states.map((s) => ({ value: s.id, label: s.name }))} />
         </Field>
         <Field label={el.projects.marks} className="sm:col-span-2">
-          <MarkPicker options={catalog.marks} />
+          <MarkPicker options={lookups.companies} />
         </Field>
         <Field label={el.projects.notesField} className="sm:col-span-2">
           <DictationTextarea name="notes" rows={4} placeholder={el.projects.notesPlaceholder} />

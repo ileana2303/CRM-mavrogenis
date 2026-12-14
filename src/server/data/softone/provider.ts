@@ -76,6 +76,19 @@ async function customerById(id: string): Promise<Doctor | null> {
 
 /** api.crm/bootstrap master row: { id, code, name, isActive, mark? } */
 type S1MasterRow = { id: string | number; code?: string; name?: string; isActive?: string | number; mark?: string | number; markId?: string | number };
+/**
+ * api.crm/set… {name, …} → { success, id, code?, name, existing? }: adds to a bootstrap list; an existing name
+ * (case-insensitive) is returned, not duplicated. Clears the bootstrap cache so the entry shows in every list at once.
+ */
+async function createBootstrapRef(fn: string, params: Record<string, unknown>): Promise<{ ref: MachineRef; existing: boolean }> {
+  const res = (await js<never>("api.crm", fn, params)) as unknown as { id?: number | string; code?: string; name?: string; existing?: boolean };
+  if (res.id === undefined || res.id === null || res.id === "") throw new Error(`api.crm/${fn}: no id in the answer: ${JSON.stringify(res).slice(0, 200)}`);
+  bootstrapCache = null;
+  return { ref: { id: String(res.id), code: String(res.code ?? res.id), name: res.name ?? String(params.name ?? "") }, existing: !!res.existing };
+}
+
+/** every row as a ref, selectable or not – for naming ids already stored */
+const allRefs = (rows: S1MasterRow[] | undefined): MachineRef[] => (rows ?? []).map((r) => ({ id: String(r.id), code: String(r.code ?? r.id), name: r.name ?? "" }));
 /** selectable rows as refs; sorted by name unless `keepOrder` (a pipeline like prjState keeps SoftOne's order) */
 const toRefs = (rows: S1MasterRow[] | undefined, keepOrder = false): MachineRef[] =>
   (rows ?? [])
@@ -90,7 +103,8 @@ const toRefs = (rows: S1MasterRow[] | undefined, keepOrder = false): MachineRef[
 // api.crm/bootstrap: the master lists (machine catalog, project states / categories, …), cached 5 min
 type S1Bootstrap = {
   machine?: { categories?: S1MasterRow[]; marks?: S1MasterRow[]; models?: S1MasterRow[] };
-  prjc?: { prjState?: S1MasterRow[]; prjCategory?: S1MasterRow[] };
+  /** companies = MTRCOMPANY, the brands a project offers (PRJC.CCCMTRMARKS), owner 2026-12-14 */
+  prjc?: { prjState?: S1MasterRow[]; prjCategory?: S1MasterRow[]; companies?: S1MasterRow[] };
   /** salespeople for ACTPRSN (owner, 2026-11-23): { prsn, code, name (first), name2 (surname) } */
   prsns?: Array<{ prsn: string | number; code?: string; name?: string; name2?: string }>;
 };
@@ -233,15 +247,16 @@ export const softOneProvider: DataProvider = {
       return { id: String(res.id) };
     },
     // getData PRJC form _CRM_ key = prjc: header + VOPPOFFS (owner, 2026-11-16: "everything is there");
-    // CCCMTRMARKS names from the bootstrap catalog – a catalog failure only costs the names (shown as #id)
+    // CCCMTRMARKS = MTRCOMPANY ids, names from bootstrap prjc.companies – a bootstrap failure only costs the names (#id)
     async detail(id) {
       const cid = await clientId();
       try {
-        const [res, catalog] = await Promise.all([
+        const [res, companies] = await Promise.all([
           s1.getData(cid, "PRJC", Number(id), undefined, CRM_FORM),
-          softOneProvider.stats.machineCatalog().catch(() => ({ categories: [], marks: [], models: [] })),
+          // every company, selectable or not: a project may name one that is no longer offered
+          bootstrap().then((b) => allRefs(b.prjc?.companies), () => []),
         ]);
-        return prjcToDetail(res.data ?? {}, catalog);
+        return prjcToDetail(res.data ?? {}, companies);
       } catch (e) {
         if (e instanceof S1Error && /login|credentials|clientid/i.test(e.message)) redirect("/login?expired=1");
         throw e;
@@ -474,17 +489,12 @@ export const softOneProvider: DataProvider = {
     // { success, id, code?, name, existing? } – an existing name (case-insensitive) is returned, not duplicated
     async createMachineRef(kind, name, markId) {
       const fn = { category: "setMachineCategories", mark: "setMachineMarks", model: "setMachineModels" }[kind];
-      const res = (await js<never>("api.crm", fn, { name, ...(kind === "model" && markId ? { markId: Number(markId) } : {}) })) as unknown as {
-        id?: number | string;
-        code?: string;
-        name?: string;
-        existing?: boolean;
-      };
-      if (res.id === undefined || res.id === null || res.id === "") throw new Error(`api.crm/${fn}: no id in the answer: ${JSON.stringify(res).slice(0, 200)}`);
-      bootstrapCache = null; // the new entry must show in every list right away
       // no markId on the ref: setMachineModels doesn't store the company yet (it arrives via bootstrap once it does)
-      const ref = { id: String(res.id), code: String(res.code ?? res.id), name: res.name ?? name };
-      return { ref, existing: !!res.existing };
+      return createBootstrapRef(fn, { name, ...(kind === "model" && markId ? { markId: Number(markId) } : {}) });
+    },
+    // api.crm/setMtrCompanies {name} – same contract as setMachineMarks (owner, 2026-12-14)
+    async createProjectCompany(name) {
+      return createBootstrapRef("setMtrCompanies", { name });
     },
     async salespeople() {
       const rows = (await bootstrap()).prsns ?? [];
@@ -496,7 +506,7 @@ export const softOneProvider: DataProvider = {
     // selectable (isActive = selectable in SoftOne) project states / categories for the «Νέο Project» form
     async projectLookups() {
       const prjc = (await bootstrap()).prjc ?? {};
-      return { states: toRefs(prjc.prjState, true), categories: toRefs(prjc.prjCategory, true) };
+      return { states: toRefs(prjc.prjState, true), categories: toRefs(prjc.prjCategory, true), companies: toRefs(prjc.companies) };
     },
     async searchProducts(q, limit) {
       const res = await js<S1ProductRow[]>("api.crm.products", "list", { q: q.trim(), page: 1, pageSize: limit });

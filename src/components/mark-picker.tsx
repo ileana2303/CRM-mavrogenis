@@ -5,17 +5,32 @@ import { Select } from "./select";
 import { Icon } from "./icons";
 import { el } from "@/lib/i18n/el";
 import type { ProjectMark } from "@/server/domain/types";
+import { createProjectCompanyAction } from "@/app/(app)/customers/[id]/projects/actions";
 
 /**
- * «Προσφερόμενες εταιρείες» of a project (PRJC.CCCMTRMARKS): the picked brands as removable chips, plus a searchable
- * dropdown to add another. Posts one `markId` per brand. Same pattern as HospitalPicker.
+ * «Προσφερόμενες εταιρείες» of a project (PRJC.CCCMTRMARKS = MTRCOMPANY ids): the picked companies as removable chips,
+ * plus a searchable dropdown to add another, with «+ Νέα εταιρεία» (api.crm/setMtrCompanies) like the equipment pickers.
+ * Posts one `markId` per company. Same pattern as HospitalPicker.
  */
-export function MarkPicker({ options }: { options: ProjectMark[] }) {
+export function MarkPicker({ options: initial }: { options: ProjectMark[] }) {
+  // own copy: a company created here joins the list
+  const [options, setOptions] = useState(initial);
   const [picked, setPicked] = useState<ProjectMark[]>([]);
   const taken = new Set(picked.map((m) => m.id));
   const add = (id: string) => {
     const m = options.find((o) => o.id === id);
     if (m && !taken.has(id)) setPicked((p) => [...p, m]);
+  };
+  const create = async (name: string) => {
+    const res = await createProjectCompanyAction(name);
+    if ("error" in res) return res;
+    const m = res.ref;
+    setOptions((o) =>
+      o.some((x) => x.id === m.id)
+        ? o
+        : [...o, m].sort((a, b) => a.name.localeCompare(b.name, "el")),
+    );
+    setPicked((p) => (p.some((x) => x.id === m.id) ? p : [...p, m]));
   };
 
   return (
@@ -38,19 +53,21 @@ export function MarkPicker({ options }: { options: ProjectMark[] }) {
           ))}
         </div>
       )}
-      {options.length === 0 ? (
+      {options.length === 0 && (
         <p className="text-sm text-[var(--muted)]">{el.projects.noMarks}</p>
-      ) : (
-        <Select
-          value=""
-          onChange={add}
-          searchable
-          placeholder={el.projects.addMark}
-          ariaLabel={el.projects.addMark}
-          title={el.projects.marks}
-          options={options.filter((o) => !taken.has(o.id)).map((o) => ({ value: o.id, label: o.name }))}
-        />
       )}
+      <Select
+        value=""
+        onChange={add}
+        searchable
+        placeholder={el.projects.addMark}
+        ariaLabel={el.projects.addMark}
+        title={el.projects.marks}
+        options={options
+          .filter((o) => !taken.has(o.id))
+          .map((o) => ({ value: o.id, label: o.name }))}
+        create={{ label: el.projects.newCompany, onCreate: create }}
+      />
     </div>
   );
 }
