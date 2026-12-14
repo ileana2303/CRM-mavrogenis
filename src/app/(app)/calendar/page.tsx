@@ -4,7 +4,6 @@ import { athensToday } from "@/lib/athens";
 import { isDay, viewDays, type CalendarView } from "@/lib/calendar";
 import { requireUser } from "@/server/auth/current-user";
 import { calendarItems } from "@/server/services/task-service";
-import { PageTitle } from "@/components/ui";
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
 import { CalendarBody } from "@/components/calendar/calendar-body";
 
@@ -42,8 +41,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageTitle>{el.calendar.title}</PageTitle>
+    <div className="flex flex-col gap-4 md:gap-5">
       <CalendarToolbar view={view} date={date} today={today} people={people} meId={meId} />
       {error ? (
         <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
