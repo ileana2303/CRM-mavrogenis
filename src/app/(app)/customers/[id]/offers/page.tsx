@@ -12,16 +12,22 @@ import { NewOfferButton } from "@/components/new-offer-button";
 import { SOON } from "@/lib/features";
 import { setOfferClosedAction } from "../../actions";
 import { safeDashboardBackHref } from "@/lib/timeline-search-return";
+import { SortTh } from "@/components/sort-th";
+import { parseSort } from "@/lib/sort";
+import { OFFER_SORT_FIELDS } from "@/server/domain/types";
 
 export const metadata = { title: el.offers.title };
 
-export default async function OffersPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; task?: string; back?: string }> }) {
+export default async function OffersPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; task?: string; back?: string; sort?: string; dir?: string }> }) {
   const { id } = await params;
-  const { saved, task, back } = await searchParams;
+  const { saved, task, back, sort: sortField, dir } = await searchParams;
+  // only known columns reach SoftOne; anything else → newest first, as before
+  const sort = parseSort(OFFER_SORT_FIELDS, sortField, dir);
+  const sortProps = { current: sort, basePath: `/customers/${id}/offers`, keep: { back } };
   const backHref = safeDashboardBackHref(back) ?? `/customers/${id}`;
   const doctor = await getDoctor(id);
   if (!doctor) notFound();
-  const [offers, projects] = await Promise.all([listOffersForDoctor(id), SOON.projectOffer ? [] : listProjectSummaries(id)]);
+  const [offers, projects] = await Promise.all([listOffersForDoctor(id, sort), SOON.projectOffer ? [] : listProjectSummaries(id)]);
   // selectable (isActive) projects only – the same rule as the project pickers elsewhere
   const projectOptions = projects.filter((p) => p.active).map((p) => ({ id: p.id, title: p.title, code: p.code, state: p.state.name }));
 
@@ -43,11 +49,11 @@ export default async function OffersPage({ params, searchParams }: { params: Pro
             <thead>
               <tr>
                 <th className="w-10 hidden lg:table-cell">{el.offers.no}</th>
-                <th>{el.offers.date}</th>
-                <th>{el.offers.offerTitle}</th>
-                <th className="text-right">{el.offers.value}</th>
-                <th>{el.offers.status}</th>
-                <th>{el.offers.closed}</th>
+                <SortTh field="trnDate" {...sortProps}>{el.offers.date}</SortTh>
+                <SortTh field="fincode" {...sortProps}>{el.offers.offerTitle}</SortTh>
+                <SortTh field="netAmnt" {...sortProps} className="text-right">{el.offers.value}</SortTh>
+                <SortTh field="ccccrmstatusname" {...sortProps}>{el.offers.status}</SortTh>
+                <SortTh field="cccclosed" {...sortProps}>{el.offers.closed}</SortTh>
                 <th>{el.offers.view}</th>
               </tr>
             </thead>
