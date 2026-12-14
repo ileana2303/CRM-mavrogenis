@@ -10,7 +10,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { requireUser } from "@/server/auth/current-user";
 import { doctorFullName, getConsent, getDoctor } from "@/server/services/customer-service";
 import { openCheckIn } from "@/server/services/checkin-service";
-import { pendingForDoctor } from "@/server/services/task-service";
+import { listSalespeople, pendingForDoctor } from "@/server/services/task-service";
 import { listProjectSummaries } from "@/server/services/project-service";
 import { SOON } from "@/lib/features";
 import { CustomerHubActions } from "@/components/customer-hub-actions";
@@ -29,12 +29,15 @@ export default async function HubPage({ params, searchParams }: { params: Promis
   const backHref = fromTimeline ?? (lastQ ? `/customers?q=${encodeURIComponent(lastQ)}` : "/customers");
   const doctor = await getDoctor(id);
   if (!doctor) notFound();
-  const [consent, openRes, pending, projects] = await Promise.all([
+  const [consent, openRes, pending, projects, people] = await Promise.all([
     getConsent(id),
     openCheckIn(id, session).then((r) => ({ open: r, error: null as string | null }), (e: unknown) => ({ open: null, error: e instanceof Error ? e.message : String(e) })),
     pendingForDoctor(id),
     SOON.projectList ? null : listProjectSummaries(id),
+    // salesman name when getData sends only the id (bootstrap prsns, cached)
+    doctor.salesmanId && !doctor.salesmanName ? listSalespeople() : [],
   ]);
+  const salesman = doctor.salesmanName ?? people.find((p) => p.id === doctor.salesmanId)?.name ?? (doctor.salesmanId ? `#${doctor.salesmanId}` : "");
   const open = openRes.open;
   // no open/closed flag in SoftOne yet (isActive = selectable in SoftOne), so the tile counts all projects
   const active = projects?.length ?? 0;
@@ -93,7 +96,7 @@ export default async function HubPage({ params, searchParams }: { params: Promis
         <Info label={el.customer.email} value={doctor.email} href={doctor.email ? `mailto:${doctor.email}` : undefined} />
         <Info label={el.customer.afm} value={doctor.afm} />
         <Info label={el.customer.activityType} value={doctor.activityType ? el.enums.activityType[doctor.activityType] : ""} />
-        <Info label={el.customer.salesman} value={doctor.salesmanName ?? (doctor.salesmanId ? `#${doctor.salesmanId}` : "")} />
+        <Info label={el.customer.salesman} value={salesman} />
         <Info label={el.customer.rank} value={[doctor.rank ? el.enums.rank[doctor.rank] : "", (doctor.hospitals ?? []).map((h) => h.name).join(", ")].filter(Boolean).join(" · ")} />
       </section>
 
