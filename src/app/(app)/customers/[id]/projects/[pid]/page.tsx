@@ -48,7 +48,7 @@ export default async function ProjectViewPage({
       <BackLink href={backHref} />
       <PageTitle
         right={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
             {project.state.name && <Badge tone="blue">{project.state.name}</Badge>}
             <Link href={`/customers/${id}/projects/${pid}/edit`} className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap">
               <Icon.pen size={18} />

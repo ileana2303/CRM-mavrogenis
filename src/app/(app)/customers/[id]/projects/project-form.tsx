@@ -42,8 +42,9 @@ export function ProjectForm({
       <BackLink href={cancelHref} />
       <PageTitle
         right={
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href={cancelHref} className="btn-ghost">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* on a phone «‹ Πίσω» above already cancels */}
+            <Link href={cancelHref} className="btn-ghost hidden sm:inline-flex">
               {el.app.cancel}
             </Link>
             <button className="btn-primary">{el.app.save}</button>

@@ -30,9 +30,10 @@ export function DoctorForm({
       {/* actions live in the title row (top right) so they are reachable without scrolling the form */}
       <PageTitle
         right={
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* on a phone «‹ Πίσω» above already cancels; three buttons would not fit one row */}
             {doctor && (
-              <Link href={`/customers/${doctor.id}`} className="btn-ghost">
+              <Link href={`/customers/${doctor.id}`} className="btn-ghost hidden sm:inline-flex">
                 {el.app.cancel}
               </Link>
             )}

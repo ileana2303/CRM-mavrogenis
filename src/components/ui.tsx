@@ -11,11 +11,12 @@ export function PageTitle({
   right?: ReactNode;
 }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h1 className="min-w-0 flex-1 text-xl md:text-2xl font-bold text-brand-800">
+    // wraps: on a phone the actions drop under the title instead of overflowing the screen
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="min-w-[10rem] flex-1 text-xl md:text-2xl font-bold text-brand-800">
         {children}
       </h1>
-      {right ? <div className="shrink-0">{right}</div> : null}
+      {right ? <div className="ml-auto max-w-full">{right}</div> : null}
     </div>
   );
 }
