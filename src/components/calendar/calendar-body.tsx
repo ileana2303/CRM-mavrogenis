@@ -94,36 +94,41 @@ export function CalendarBody({
   const ctx: Ctx = { today, byDay, onOpen: setOpenId, dayHref, manyPeople };
 
   return (
-    <div {...swipe} className="flex flex-col gap-3">
-      <Legend />
-      <div key={`${view}:${date}`} className="cal-in" style={{ ["--cal-dir" as string]: dir }}>
+    // fills the frame; only the panels inside scroll (the time grid, the agenda, the month)
+    <div {...swipe} className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <Legend />
+        {items.length === 0 && <p className="text-sm text-[var(--muted)]">{el.calendar.empty}</p>}
+      </div>
+      <div key={`${view}:${date}`} className="cal-in flex min-h-0 flex-1 flex-col" style={{ ["--cal-dir" as string]: dir }}>
         {view === "month" ? (
           <>
-            <div className="hidden md:block">
+            <div className="hidden min-h-0 flex-1 flex-col md:flex">
               <MonthGrid date={date} days={days} {...ctx} />
             </div>
-            <div className="md:hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:hidden">
               <MonthDots date={date} days={days} {...ctx} />
             </div>
           </>
         ) : view === "week" ? (
           <>
-            <div className="hidden md:block">
+            <div className="hidden min-h-0 flex-1 flex-col md:flex">
               <TimeGrid days={days} {...ctx} />
             </div>
-            <div className="flex flex-col gap-4 md:hidden">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 md:hidden">
               <WeekStrip days={days} selected={null} link={(d) => `#d-${d}`} {...ctx} />
-              <Agenda days={days} {...ctx} />
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl">
+                <Agenda days={days} {...ctx} />
+              </div>
             </div>
           </>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
             <WeekStrip days={viewDays("week", date)} selected={date} link={dayHref} {...ctx} />
             <TimeGrid days={days} {...ctx} />
           </div>
         )}
       </div>
-      {items.length === 0 && <p className="py-1 text-center text-sm text-[var(--muted)]">{el.calendar.empty}</p>}
       <Modal open={!!open} onClose={() => setOpenId(null)} title={open ? el.timeline.kinds[kindOf(open)] : ""}>
         {open && <ItemDetail task={open} meId={meId} back={back} />}
       </Modal>
@@ -270,8 +275,8 @@ function TimeGrid({ days, today, byDay, onOpen, dayHref, manyPeople }: { days: s
   }, [days[0], days.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="card overflow-hidden">
-      <div ref={scroller} className="relative h-[calc(100dvh-21rem)] min-h-[24rem] overflow-y-auto overscroll-contain md:h-[calc(100dvh-17rem)]">
+    <div className="card flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {/* pinned: day heads + tasks (no time) */}
         <div className="sticky top-0 z-20 border-b border-[var(--line)] bg-white/95 backdrop-blur">
           {days.length > 1 && (
@@ -404,7 +409,7 @@ function Agenda({ days, today, byDay, onOpen, manyPeople }: { days: string[] } &
       {days.map((d) => {
         const list = byDay.get(d) ?? [];
         return (
-          <section key={d} id={`d-${d}`} className="scroll-mt-20">
+          <section key={d} id={`d-${d}`} className="scroll-mt-2">
             <h3 className="mb-2 flex items-center gap-2 px-1">
               <span className={`text-sm font-bold first-letter:uppercase ${d === today ? "text-brand-700" : "text-slate-900"}`}>{longDayLabel(d)}</span>
               {d === today && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">{el.calendar.today}</span>}
@@ -466,15 +471,15 @@ function MonthGrid({ date, days, today, byDay, onOpen, dayHref }: { date: string
   const month = date.slice(0, 7);
   const MAX = 3;
   return (
-    <div className="card overflow-hidden">
-      <div className="grid grid-cols-7 border-b border-[var(--line)]">
+    <div className="card flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="grid shrink-0 grid-cols-7 border-b border-[var(--line)]">
         {days.slice(0, 7).map((d) => (
           <div key={d} className="py-2.5 text-center text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
             {weekdayLabel(d)}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7">
+      <div className="grid min-h-0 flex-1 auto-rows-[minmax(7.5rem,1fr)] grid-cols-7 overflow-y-auto overscroll-contain">
         {days.map((d, i) => {
           const list = byDay.get(d) ?? [];
           const inMonth = d.slice(0, 7) === month;
@@ -482,7 +487,7 @@ function MonthGrid({ date, days, today, byDay, onOpen, dayHref }: { date: string
           return (
             <div
               key={d}
-              className={`flex min-h-[7.5rem] min-w-0 flex-col gap-1 border-slate-100 p-1.5 ${i % 7 ? "border-l" : ""} ${i >= 7 ? "border-t" : ""} ${inMonth ? (isWeekend(d) ? "bg-slate-50/50" : "") : "bg-slate-50/80"}`}
+              className={`flex min-w-0 flex-col gap-1 border-slate-100 p-1.5 ${i % 7 ? "border-l" : ""} ${i >= 7 ? "border-t" : ""} ${inMonth ? (isWeekend(d) ? "bg-slate-50/50" : "") : "bg-slate-50/80"}`}
             >
               <Link
                 href={dayHref(d)}
