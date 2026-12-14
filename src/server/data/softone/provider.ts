@@ -6,11 +6,11 @@
  */
 import { redirect } from "next/navigation";
 import { getSession } from "../../auth/session";
-import type { CheckIn, Doctor, MachineCatalog, MachineListKind, MachineRef, Salesperson, ProjectSummary, Task, User } from "../../domain/types";
+import type { CheckIn, Doctor, MachineCatalog, MachineListKind, MachineRef, Salesperson, ProjectSummary, Task, TaskEdit, User } from "../../domain/types";
 import type { DataProvider, DoctorSearch, TimelineSearchQuery } from "../provider";
 import { S1Client, S1Error, s1ConfigFromEnv } from "./client";
 import { sortParam } from "@/lib/sort";
-import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
+import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskEditToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
 
 class NotImplemented extends Error {
   constructor(what: string) {
@@ -401,6 +401,17 @@ export const softOneProvider: DataProvider = {
       const cid = await clientId();
       await s1.setData(cid, ACTION_OBJECT[kind], taskPatchToSetData(patch), Number(id));
       return { id, doctorId: "", userId: "", title: "", dueDate: "", status: "OPEN", source: "MANUAL", ...patch } as Task;
+    },
+    async edit(id, edit: TaskEdit, kind) {
+      if (!/^\d+$/.test(id)) throw new Error(`Μη έγκυρη ενέργεια: ${id}`);
+      const cid = await clientId();
+      await s1.setData(cid, ACTION_OBJECT[kind], taskEditToSetData(edit, kind), Number(id));
+    },
+    // delData on the item's own object (his choice 2026-12-14: a real delete, not ACTSTATUS 4)
+    async remove(id, kind) {
+      if (!/^\d+$/.test(id)) throw new Error(`Μη έγκυρη ενέργεια: ${id}`);
+      const cid = await clientId();
+      await s1.delData(cid, ACTION_OBJECT[kind], Number(id));
     },
     // Επόμενη ενέργεια = SOCALL 1000 / SOEMAIL 1003 / SOMEETING 2003 (his mapping 2026-11-19)
     async createNextAction(a) {
