@@ -1,7 +1,7 @@
 import { athensToday } from "@/lib/athens";
 import { db } from "../data";
 import type { Session } from "../auth/jwt";
-import type { ActionKind, NewNextAction, Task, TaskEdit, TaskStatusView } from "../domain/types";
+import type { ActionKind, NewNextAction, Task, TaskEdit, TaskStatusView, TimelineEntry } from "../domain/types";
 
 const today = () => athensToday();
 
@@ -92,17 +92,23 @@ export async function logCall(doctorId: string, at: string, comments: string, ne
 }
 
 /**
- * The chain of actions linked to an item (api.crm.actions/getTimeline), newest first. getTimeline rows have no owner,
- * customer or due date, so each entry is matched with the customer's items (getPendings, the same read the edit/delete
- * check makes): the logged-in salesperson's own ones carry `task` → «Επεξεργασία» / «Διαγραφή» in the history.
+ * Timeline rows (action chain, customer and project «Χρονολόγιο») have no owner or due date, so each action entry is
+ * matched with the customer's items (getPendings, the same read the edit/delete check makes): the logged-in
+ * salesperson's own ones carry `task` → «Επεξεργασία» / «Διαγραφή» in the timeline. Ids are "123" in the action chain
+ * and "act:123" in the document timelines; offers ("doc:…") never match.
  */
-export async function taskTimeline(id: string, doctorId: string, user: Session) {
-  const [entries, items] = await Promise.all([
-    db().tasks.timeline(id),
-    doctorId ? db().tasks.pendingsByDoctor(doctorId).then((r) => r.tasks) : db().tasks.listByUser(user.userId),
-  ]);
+export async function withOwnTasks(entries: TimelineEntry[], doctorId: string, user: Session): Promise<TimelineEntry[]> {
+  const items = doctorId ? (await db().tasks.pendingsByDoctor(doctorId)).tasks : await db().tasks.listByUser(user.userId);
   const mine = new Map(items.filter((t) => canManageTask(t, user)).map((t) => [t.id, t]));
-  return entries.map((e) => (mine.has(e.id) ? { ...e, task: mine.get(e.id) } : e));
+  return entries.map((e) => {
+    const task = e.kind !== "OFFER" ? mine.get(e.id.replace(/^act:/, "")) : undefined;
+    return task ? { ...e, task } : e;
+  });
+}
+
+/** The chain of actions linked to an item (api.crm.actions/getTimeline), newest first, with the user's own items. */
+export async function taskTimeline(id: string, doctorId: string, user: Session) {
+  return withOwnTasks(await db().tasks.timeline(id), doctorId, user);
 }
 
 /** whose item it is (ACTPRSN) decides who may edit / delete it – only its owner (his decision 2026-12-14) */

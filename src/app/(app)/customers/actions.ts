@@ -8,7 +8,7 @@ import type { ActivityType, DoctorRank } from "@/server/domain/types";
 import { createDoctor, createMachineRef, customerTimeline, saveConsent, saveEquipment, updateDoctor, type DoctorInput } from "@/server/services/customer-service";
 import { recordVisit } from "@/server/services/visit-service";
 import { arrive, depart, departWithReport } from "@/server/services/checkin-service";
-import { addTask, closeWithNextAction, completeTask, deleteTask, editTask, logCall, reopenTask, taskTimeline } from "@/server/services/task-service";
+import { addTask, closeWithNextAction, completeTask, deleteTask, editTask, logCall, reopenTask, taskTimeline, withOwnTasks } from "@/server/services/task-service";
 import { listProjectSummaries } from "@/server/services/project-service";
 import { NEXT_ACTION_KINDS, type ActionKind, type MachineListKind, type MachineRef, type NextActionKind, type TimelineEntry } from "@/server/domain/types";
 import { setOfferClosed } from "@/server/services/offer-service";
@@ -331,9 +331,9 @@ export async function taskTimelineAction(doctorId: string, taskId: string): Prom
 
 /** «Χρονολόγιο» on the customer hub: api.crm.customers/getTimeline, loaded when the modal opens. */
 export async function customerTimelineAction(doctorId: string): Promise<{ entries: TimelineEntry[] } | { error: string }> {
-  await requireUser();
+  const user = await requireUser();
   try {
-    return { entries: await customerTimeline(doctorId) };
+    return { entries: await withOwnTasks(await customerTimeline(doctorId), doctorId, user) };
   } catch (e) {
     unstable_rethrow(e); // expired session → /login
     console.error("[customers] customer timeline failed", e);

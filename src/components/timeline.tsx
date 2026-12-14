@@ -49,10 +49,13 @@ function TimelineDate({ label, at, className }: { label: string; at: string; cla
 export function Timeline({
   entries,
   currentId,
+  chain,
   onChanged,
 }: {
   entries: TimelineEntry[];
   currentId?: string;
+  /** an action chain (SOACTIONS): deleting one of several leaves the others linked to nothing */
+  chain?: boolean;
   onChanged?: (change: TaskChange, id: string) => void;
 }) {
   const days = groupByAthensDay(entries);
@@ -98,7 +101,7 @@ export function Timeline({
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
-                        {e.task && <TaskEditButtons task={e.task} linked={entries.length > 1} onChanged={(c) => onChanged?.(c, e.id)} />}
+                        {e.task && <TaskEditButtons task={e.task} linked={!!chain && entries.length > 1} onChanged={(c) => onChanged?.(c, e.id)} />}
                         <time dateTime={e.at} title={fmtDateTime(e.at)} className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium tabular-nums text-slate-600">
                           {fmtTime(e.at)}
                         </time>

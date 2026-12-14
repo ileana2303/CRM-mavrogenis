@@ -7,7 +7,7 @@ import { requireUser } from "@/server/auth/current-user";
 import type { ActionKind, FollowUpContactMethod, FollowUpResult, NextAction, OfferCalc, ProductHit, ProjectType } from "@/server/domain/types";
 import { addFollowUp, closeProject, createProject, createProjectForDoctor, calculateOfferForProject, createOfferForProject, getProject, projectTimeline, searchProducts, setProjectState, requestOffer, reviseOffer } from "@/server/services/project-service";
 import { getOffer, markOfferSent } from "@/server/services/offer-service";
-import { completeTask } from "@/server/services/task-service";
+import { completeTask, withOwnTasks } from "@/server/services/task-service";
 import type { ActionResult } from "@/components/action-form";
 import type { TimelineResult } from "@/components/timeline-button";
 import { el } from "@/lib/i18n/el";
@@ -281,10 +281,11 @@ export async function createProjectOfferAction(fd: FormData): Promise<ActionResu
 
 
 /** «Χρονολόγιο» on the project screen: api.crm.projects/getTimeline, loaded when the modal opens. */
-export async function projectTimelineAction(projectId: string): Promise<TimelineResult> {
-  await requireUser();
+/** bound to the project's customer, whose items carry the edit/delete data */
+export async function projectTimelineAction(doctorId: string, projectId: string): Promise<TimelineResult> {
+  const user = await requireUser();
   try {
-    return { entries: await projectTimeline(projectId) };
+    return { entries: await withOwnTasks(await projectTimeline(projectId), doctorId, user) };
   } catch (e) {
     unstable_rethrow(e); // expired session → /login
     console.error("[projects] timeline failed", e);
