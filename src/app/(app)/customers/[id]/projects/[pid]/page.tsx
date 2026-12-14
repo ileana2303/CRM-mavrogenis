@@ -50,6 +50,10 @@ export default async function ProjectViewPage({
         right={
           <div className="flex items-center gap-3">
             {project.state.name && <Badge tone="blue">{project.state.name}</Badge>}
+            <Link href={`/customers/${id}/projects/${pid}/edit`} className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap">
+              <Icon.pen size={18} />
+              {el.projects.edit}
+            </Link>
             <TimelineButton id={project.id} load={projectTimelineAction.bind(null, id)} title={`${el.timeline.title} · ${project.title}`} className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap">
               <Icon.history size={18} />
               {el.timeline.title}
@@ -61,6 +65,7 @@ export default async function ProjectViewPage({
       </PageTitle>
       <DoctorLine name={doctorFullName(doctor)} />
       {saved === "state" && <Notice tone="green">{el.projects.stateSaved}</Notice>}
+      {saved === "edit" && <Notice tone="green">{el.projects.editSaved}</Notice>}
       {saved === "offer" && <Notice tone="green">{el.projects.offerSaved}</Notice>}
       {saved === "offer" && stage === "failed" && <Notice tone="amber">{el.projects.offerStageFailed}</Notice>}
       {saved === "offer" && task === "failed" && <Notice tone="amber">{el.pending.taskCloseFailed}</Notice>}
