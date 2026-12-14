@@ -7,6 +7,7 @@ import { ActionForm } from "@/components/action-form";
 import { Select } from "@/components/select";
 import { AfmField } from "@/components/afm-field";
 import { HospitalPicker } from "@/components/hospital-picker";
+import { SalesmanSelect } from "@/components/salesman-select";
 
 export function DoctorForm({
   doctor,
@@ -112,6 +113,7 @@ export function DoctorForm({
               options={entries(el.enums.rank).map(([v, l]) => ({ value: v, label: l }))}
             />
           </Field>
+          <SalesmanSelect className="sm:col-span-2" current={doctor ? { id: doctor.salesmanId, name: doctor.salesmanName } : undefined} />
         </div>
       </div>
     </ActionForm>

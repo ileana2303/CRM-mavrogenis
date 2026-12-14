@@ -9,6 +9,11 @@ import { Field } from "./ui";
 /** the bootstrap salespeople + who is logged in – provided once by the app layout */
 const People = createContext<{ people: Salesperson[]; meId: string }>({ people: [], meId: "" });
 
+/** the bootstrap salespeople and the logged-in one's PRSN */
+export function usePeople() {
+  return useContext(People);
+}
+
 export function PeopleProvider({ people, meId, children }: { people: Salesperson[]; meId: string; children: ReactNode }) {
   return <People.Provider value={{ people, meId }}>{children}</People.Provider>;
 }

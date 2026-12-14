@@ -3,7 +3,7 @@ import type { DoctorSearch } from "../data/provider";
 import type { Consent, ConsentChannels, Doctor, Equipment, MachineListKind } from "../domain/types";
 import type { Session } from "../auth/jwt";
 
-export type DoctorInput = Omit<Doctor, "id" | "ownerUserId" | "createdAt" | "updatedAt" | "softoneTrdr">;
+export type DoctorInput = Omit<Doctor, "id" | "salesmanName" | "createdAt" | "updatedAt" | "softoneTrdr">;
 
 export const doctorFullName = (d: Pick<Doctor, "firstName" | "lastName">) =>
   [d.lastName, d.firstName].filter(Boolean).join(" ") || "—";
@@ -18,7 +18,7 @@ export function getDoctor(id: string) {
 
 export async function createDoctor(input: DoctorInput, user: Session): Promise<Doctor> {
   const now = new Date().toISOString();
-  return db().doctors.create({ ...input, ownerUserId: user.userId, createdAt: now, updatedAt: now });
+  return db().doctors.create({ ...input, createdAt: now, updatedAt: now });
 }
 
 export async function updateDoctor(id: string, input: DoctorInput): Promise<Doctor> {

@@ -53,6 +53,8 @@ function doctorInput(fd: FormData): DoctorInput {
       }),
     afm: str(fd, "afm"),
     rank: (["RESIDENT", "CURATOR", "DIRECTOR", "PROFESSOR"].includes(rank) ? rank : undefined) as DoctorRank | undefined,
+    // TRDR.SALESMAN (PRSN); "" = none
+    salesmanId: /^\d+$/.test(str(fd, "salesmanId")) ? str(fd, "salesmanId") : "",
   };
 }
 
