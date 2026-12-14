@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink, DoctorLine, Empty, Notice, PageTitle } from "@/components/ui";
-import { OfferStatusBadge } from "@/components/project-badges";
+import { Badge, BackLink, DoctorLine, Empty, Notice, PageTitle } from "@/components/ui";
 import { el } from "@/lib/i18n/el";
 import { ActionForm } from "@/components/action-form";
 import { Select } from "@/components/select";
@@ -64,9 +63,8 @@ export default async function OffersPage({ params, searchParams }: { params: Pro
                     </span>
                   </td>
                   <td className="text-right tabular-nums font-semibold">{fmtEur(o.total)}</td>
-                  <td>
-                    <OfferStatusBadge status={o.status} />
-                  </td>
+                  {/* CCCCRMSTATUSNAME from api.crm.offers/list; offers outside the CRM flow have none */}
+                  <td>{o.crmStatusName && <Badge tone="blue">{o.crmStatusName}</Badge>}</td>
                   <td>
                     <ActionForm action={setOfferClosedAction} className="flex items-center gap-1">
                       <input type="hidden" name="doctorId" value={id} />
