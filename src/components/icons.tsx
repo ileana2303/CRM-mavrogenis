@@ -147,6 +147,16 @@ export const Icon = {
       <path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3" />
     </I>
   ),
+  chevronLeft: (p: P) => (
+    <I {...p}>
+      <path d="m15 6-6 6 6 6" />
+    </I>
+  ),
+  chevronRight: (p: P) => (
+    <I {...p}>
+      <path d="m9 6 6 6-6 6" />
+    </I>
+  ),
   chevronDown: (p: P) => (
     <I {...p}>
       <path d="m6 9 6 6 6-6" />
