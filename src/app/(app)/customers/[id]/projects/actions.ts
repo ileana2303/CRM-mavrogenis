@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/current-user";
 import type { ActionKind, FollowUpContactMethod, FollowUpResult, NextAction, OfferCalc, ProductHit, ProjectType } from "@/server/domain/types";
-import { createProjectCompany, addFollowUp, closeProject, createProject, createProjectForDoctor, calculateOfferForProject, createOfferForProject, getProject, projectTimeline, searchProducts, setProjectState, requestOffer, reviseOffer } from "@/server/services/project-service";
+import { createProjectCompany, updateProject, addFollowUp, closeProject, createProject, createProjectForDoctor, calculateOfferForProject, createOfferForProject, getProject, projectTimeline, searchProducts, setProjectState, requestOffer, reviseOffer } from "@/server/services/project-service";
 import { getOffer, markOfferSent } from "@/server/services/offer-service";
 import { completeTask, withOwnTasks } from "@/server/services/task-service";
 import type { ActionResult } from "@/components/action-form";
@@ -176,6 +176,29 @@ export async function createS1ProjectAction(fd: FormData): Promise<ActionResult>
   revalidatePath(`/customers/${doctorId}`);
   revalidatePath(`/customers/${doctorId}/projects`);
   redirect(`/customers/${doctorId}/projects?saved=1`);
+}
+
+/** «Επεξεργασία project»: the changed fields only (compared with SoftOne's current header). */
+export async function updateS1ProjectAction(fd: FormData): Promise<ActionResult> {
+  await requireUser();
+  const doctorId = str(fd, "doctorId");
+  const projectId = str(fd, "projectId");
+  const title = str(fd, "title");
+  const categoryId = str(fd, "categoryId");
+  const stateId = str(fd, "stateId");
+  if (!/^\d+$/.test(projectId)) return { error: `Μη έγκυρο project: ${projectId}` };
+  if (!title || !categoryId || !stateId) return { error: el.projects.requiredError };
+  try {
+    const markIds = [...new Set(fd.getAll("markId").map(String).filter((v) => /^\d+$/.test(v)))];
+    await updateProject(projectId, { title, categoryId, stateId, notes: str(fd, "notes"), markIds });
+  } catch (e) {
+    unstable_rethrow(e); // expired session → /login
+    console.error("[projects] update failed", e);
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  revalidatePath(`/customers/${doctorId}/projects`);
+  revalidatePath(`/customers/${doctorId}/projects/${projectId}`);
+  redirect(`/customers/${doctorId}/projects/${projectId}?saved=edit`);
 }
 
 /** «Αλλαγή σταδίου» on the project screen → setData PRJC {PRJSTATE}; a refusal stays on the screen as an alert. */

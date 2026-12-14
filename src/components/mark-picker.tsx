@@ -12,10 +12,10 @@ import { createProjectCompanyAction } from "@/app/(app)/customers/[id]/projects/
  * plus a searchable dropdown to add another, with «+ Νέα εταιρεία» (api.crm/setMtrCompanies) like the equipment pickers.
  * Posts one `markId` per company. Same pattern as HospitalPicker.
  */
-export function MarkPicker({ options: initial }: { options: ProjectMark[] }) {
+export function MarkPicker({ options: initial, defaultValue = [] }: { options: ProjectMark[]; defaultValue?: ProjectMark[] }) {
   // own copy: a company created here joins the list
   const [options, setOptions] = useState(initial);
-  const [picked, setPicked] = useState<ProjectMark[]>([]);
+  const [picked, setPicked] = useState<ProjectMark[]>(defaultValue);
   const taken = new Set(picked.map((m) => m.id));
   const add = (id: string) => {
     const m = options.find((o) => o.id === id);
