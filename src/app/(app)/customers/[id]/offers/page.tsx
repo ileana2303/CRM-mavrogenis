@@ -53,7 +53,7 @@ export default async function OffersPage({ params, searchParams }: { params: Pro
                 <SortTh field="fincode" {...sortProps}>{el.offers.offerTitle}</SortTh>
                 <SortTh field="netAmnt" {...sortProps} className="text-right">{el.offers.value}</SortTh>
                 <SortTh field="ccccrmstatusname" {...sortProps}>{el.offers.status}</SortTh>
-                <SortTh field="cccclosed" {...sortProps}>{el.offers.closed}</SortTh>
+                <th>{el.offers.closed}</th>
                 <th>{el.offers.view}</th>
               </tr>
             </thead>

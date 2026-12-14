@@ -3,7 +3,7 @@
  * Rows come with lowercase/camelCase SoftOne column names as produced by the scripts.
  */
 import { S1Error } from "./client";
-import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferClosed, OfferLine, OfferStatus, Product } from "../../domain/types";
+import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferLine, OfferStatus, Product } from "../../domain/types";
 import { athensToIso, athensToday } from "../../../lib/athens";
 import { marksFromIds } from "./project-marks";
 
@@ -403,7 +403,6 @@ export interface S1OfferRow {
   ccccrmstatus?: number | string;
   ccccrmstatusname?: string; // api.crm.offers/list: the status name SoftOne shows (any casing)
   cccrevreason?: string;
-  cccclosed?: number | string;
   cccsupportnotes?: string;
   cccrequestedby?: number | string;
   cccansweredby?: number | string;
@@ -432,8 +431,6 @@ export function rowToOfferLine(l: S1OfferLineRow, i: number): OfferLine {
 export function rowToOffer(r: S1OfferRow): Offer {
   const st = String(r.ccccrmstatus ?? "");
   const status: OfferStatus = st === "1" ? "REQUESTED" : st === "2" ? "PRICED" : "SENT"; // no field → historic, treated as sent
-  const cl = String(r.cccclosed ?? "");
-  const closed: OfferClosed | undefined = cl === "1" ? "YES" : cl === "2" ? "NO" : cl === "3" ? "PARTIAL" : undefined;
   const lines = (r.itelines ?? []).map(rowToOfferLine);
   return {
     id: String(r.findoc),
@@ -447,7 +444,6 @@ export function rowToOffer(r: S1OfferRow): Offer {
     crmStatusName: pickCol(r as unknown as Record<string, unknown>, "ccccrmstatusname"),
     total: num(r.netAmnt, num(r.sumAmnt)),
     revisionReason: r.cccrevreason || undefined,
-    closed,
     requestedBy: r.cccrequestedby !== undefined ? String(r.cccrequestedby) : "",
     requestedAt: s1Date(r.insDate),
     answeredBy: r.cccansweredby !== undefined ? String(r.cccansweredby) : undefined,
