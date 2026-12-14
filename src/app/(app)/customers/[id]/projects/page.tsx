@@ -7,6 +7,8 @@ import { doctorFullName, getDoctor } from "@/server/services/customer-service";
 import { listProjectSummaries } from "@/server/services/project-service";
 import { SOON } from "@/lib/features";
 import { ComingSoon } from "@/components/coming-soon";
+import { SortTh } from "@/components/sort-th";
+import { PROJECT_SORT_FIELDS, type ProjectSort, type ProjectSortField } from "@/server/domain/types";
 
 export const metadata = { title: el.projects.title };
 
@@ -19,12 +21,17 @@ export default async function ProjectsPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; sort?: string; dir?: string }>;
 }) {
   const { id } = await params;
-  const { saved } = await searchParams;
+  const { saved, sort: sortField, dir } = await searchParams;
   if (SOON.projectList) return <ComingSoon title={metadata.title} backHref={`/customers/${id}`} />;
-  const [doctor, projects] = await Promise.all([getDoctor(id), listProjectSummaries(id)]);
+  // only known columns reach SoftOne; anything else → no sort (SoftOne's default order)
+  const sort: ProjectSort | undefined = PROJECT_SORT_FIELDS.includes(sortField as ProjectSortField)
+    ? { field: sortField as ProjectSortField, dir: dir === "desc" ? "desc" : "asc" }
+    : undefined;
+  const basePath = `/customers/${id}/projects`;
+  const [doctor, projects] = await Promise.all([getDoctor(id), listProjectSummaries(id, sort)]);
   if (!doctor) notFound();
 
   const stage = (p: (typeof projects)[number]) => (p.state.name ? <Badge tone="blue">{p.state.name}</Badge> : "—");
@@ -59,11 +66,11 @@ export default async function ProjectsPage({
               <thead>
                 <tr>
                   <th className="w-12">{el.projects.no}</th>
-                  <th>{el.projects.project}</th>
-                  <th>{el.projects.type}</th>
-                  <th>{el.projects.stage}</th>
-                  <th>{el.projects.createdAt}</th>
-                  <th>{el.projects.updatedAt}</th>
+                  <SortTh field="name" current={sort} basePath={basePath}>{el.projects.project}</SortTh>
+                  <SortTh field="prjCategory" current={sort} basePath={basePath}>{el.projects.type}</SortTh>
+                  <SortTh field="prjState" current={sort} basePath={basePath}>{el.projects.stage}</SortTh>
+                  <SortTh field="insDate" current={sort} basePath={basePath}>{el.projects.createdAt}</SortTh>
+                  <SortTh field="updDate" current={sort} basePath={basePath}>{el.projects.updatedAt}</SortTh>
                 </tr>
               </thead>
               <tbody>
