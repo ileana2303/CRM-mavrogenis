@@ -595,8 +595,8 @@ export function taskPatchToSetData(patch: Partial<Task>): Record<string, Array<R
 }
 /**
  * «Επεξεργασία» → header delta on the item's own object. The date field depends on the object: DUEDATE on SOTASK,
- * FROMDATE "yyyy-mm-dd hh:mm" on SOCALL/SOEMAIL/SOMEETING (both need date and time). PRJC "" removes the link –
- * ASSUMED, the first field the CRM clears (2026-12-14).
+ * FROMDATE "yyyy-mm-dd hh:mm" on SOCALL/SOEMAIL/SOMEETING (both need date and time). PRJC null removes the link, the
+ * way the customer form clears CCCDRANK / CCCACTTYPE / SALESMAN (unverified on SOACTION, 2026-12-14).
  */
 export function taskEditToSetData(e: TaskEdit, kind: ActionKind): Record<string, Array<Record<string, unknown>>> {
   const h: Record<string, unknown> = {};
@@ -613,7 +613,7 @@ export function taskEditToSetData(e: TaskEdit, kind: ActionKind): Record<string,
     if (!/^\d+$/.test(e.ownerId)) throw new Error(`Μη έγκυρος υπεύθυνος: ${e.ownerId}`);
     h.ACTPRSN = Number(e.ownerId);
   }
-  if (e.projectId === null) h.PRJC = "";
+  if (e.projectId === null) h.PRJC = null;
   else if (e.projectId !== undefined) Object.assign(h, prjcField(e.projectId));
   return { SOACTION: [h] };
 }
