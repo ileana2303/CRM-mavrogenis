@@ -171,6 +171,8 @@ export const softOneProvider: DataProvider = {
       const cid = await clientId();
       const session = await getSession();
       const payload = doctorToSetData(d);
+      // new customers only: CODE "*" = SoftOne numbers it (his decision 2026-12-14); sent first, as SoftOne applies fields in order
+      payload.CUSTOMER[0] = { CODE: "*", ...payload.CUSTOMER[0] };
       if (session?.s1Salesman) payload.CUSTOMER[0].SALESMAN = Number(session.s1Salesman); // decided 2026-11-10: owner = logged-in PRSN
       const res = await s1.setData(cid, "CUSTOMER", payload, undefined, CRM_FORM);
       const id = String(res.id);
