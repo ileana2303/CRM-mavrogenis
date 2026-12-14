@@ -3,7 +3,7 @@
  * Rows come with lowercase/camelCase SoftOne column names as produced by the scripts.
  */
 import { S1Error } from "./client";
-import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, TaskEdit, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferLine, OfferStatus, Product } from "../../domain/types";
+import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, TaskEdit, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, MachineRef, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferLine, OfferStatus, Product } from "../../domain/types";
 import { athensToIso, athensToday } from "../../../lib/athens";
 import { marksFromIds } from "./project-marks";
 
@@ -237,7 +237,7 @@ function idName(v: string | undefined): { id?: string; name?: string } {
 }
 
 /** getData PRJC (form _CRM_): header PRJC[0] + offers VOPPOFFS (newest first); brand names from the catalog */
-export function prjcToDetail(data: Record<string, Array<Record<string, string>>>, catalog: MachineCatalog): ProjectDetail | null {
+export function prjcToDetail(data: Record<string, Array<Record<string, string>>>, companies: MachineRef[]): ProjectDetail | null {
   const h = data.PRJC?.[0];
   if (!h) return null;
   if (!h.PRJC) throw new Error(`getData PRJC: header without PRJC: ${JSON.stringify(h).slice(0, 200)}`);
@@ -266,7 +266,7 @@ export function prjcToDetail(data: Record<string, Array<Record<string, string>>>
     doctorId: String(h.TRDR ?? ""),
     salesman: [h.SALESMAN_PRSNIN_NAME2, h.SALESMAN_PRSNIN_NAME].filter(Boolean).join(" "),
     notes: h.REMARKS ?? "",
-    marks: marksFromIds(h.CCCMTRMARKS, catalog.marks),
+    marks: marksFromIds(h.CCCMTRMARKS, companies),
     createdAt: s1Date(h.INSDATE),
     updatedAt: s1Date(h.UPDDATE) || s1Date(h.INSDATE),
     offers,

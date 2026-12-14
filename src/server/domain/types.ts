@@ -300,6 +300,8 @@ export interface NewS1Project {
 export interface ProjectLookups {
   states: MachineRef[];
   categories: MachineRef[];
+  /** «Προσφερόμενες εταιρείες» = api.crm/bootstrap prjc.companies (MTRCOMPANY) – what PRJC.CCCMTRMARKS holds (2026-12-14) */
+  companies: MachineRef[];
 }
 
 export type ProjectEventType =
