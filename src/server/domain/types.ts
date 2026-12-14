@@ -407,6 +407,20 @@ export interface Task {
 }
 
 /**
+ * «Επεξεργασία» of a pending item – only the fields that changed are sent (header delta on its own object).
+ * TASK: `date` → DUEDATE. CALL/EMAIL/MEETING: `date` + `time` → FROMDATE "yyyy-mm-dd hh:mm".
+ */
+export interface TaskEdit {
+  title?: string;
+  date?: string;
+  time?: string;
+  /** ACTPRSN */
+  ownerId?: string;
+  /** PRJC; null = remove the link */
+  projectId?: string | null;
+}
+
+/**
  * One step of a timeline, newest first (checked 2026-11-19):
  *   api.crm.actions/getTimeline {soaction} – the SOACTIONS chain of an action
  *   api.crm.projects/getTimeline {prjc}    – everything on a project (actions + offers)

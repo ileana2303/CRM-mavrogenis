@@ -29,6 +29,7 @@ import type {
   SalesTurnover,
   Target,
   Task,
+  TaskEdit,
   NewNextAction,
   NewCallLog,
   ActionKind,
@@ -159,6 +160,10 @@ export interface TasksRepo {
   create(t: NewEntity<Task>): Promise<Task>;
   /** header delta on the item's own object – SOTASK unless `kind` says otherwise */
   update(id: string, patch: Partial<Task>, kind?: ActionKind): Promise<Task>;
+  /** «Επεξεργασία»: header delta (COMMENTS, DUEDATE or FROMDATE, ACTPRSN, PRJC) on the item's own object */
+  edit(id: string, edit: TaskEdit, kind: ActionKind): Promise<void>;
+  /** «Διαγραφή»: delData on the item's own object – permanent */
+  remove(id: string, kind: ActionKind): Promise<void>;
   /** «Επόμενη ενέργεια»: new SOCALL / SOEMAIL / SOMEETING for the customer → its SOACTION id */
   createNextAction(a: NewNextAction): Promise<{ id: string }>;
   /** «Καταγραφή κλήσης»: a done SOCALL in the call series → its SOACTION id */

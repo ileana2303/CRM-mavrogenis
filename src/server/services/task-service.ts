@@ -1,7 +1,7 @@
 import { athensToday } from "@/lib/athens";
 import { db } from "../data";
 import type { Session } from "../auth/jwt";
-import type { ActionKind, NewNextAction, Task, TaskStatusView } from "../domain/types";
+import type { ActionKind, NewNextAction, Task, TaskEdit, TaskStatusView } from "../domain/types";
 
 const today = () => athensToday();
 
@@ -94,6 +94,57 @@ export async function logCall(doctorId: string, at: string, comments: string, ne
 /** The chain of actions linked to an item (api.crm.actions/getTimeline), newest first. */
 export function taskTimeline(id: string) {
   return db().tasks.timeline(id);
+}
+
+/** whose item it is (ACTPRSN) decides who may edit / delete it – only its owner (his decision 2026-12-14) */
+export function canManageTask(t: Pick<Task, "userId">, user: Session) {
+  const me = user.s1Prsn ?? user.userId;
+  return !!t.userId && t.userId === me;
+}
+
+/**
+ * The item as SoftOne has it now (api.crm.actions/getPendings), checked to be the logged-in salesperson's. Read again on
+ * every edit / delete: the form's copy may be stale and its owner field can't be trusted.
+ */
+async function ownItem(id: string, doctorId: string, user: Session): Promise<Task> {
+  const items = doctorId ? (await db().tasks.pendingsByDoctor(doctorId)).tasks : await db().tasks.listByUser(user.userId);
+  const t = items.find((x) => x.id === id);
+  if (!t) throw new Error(`Η ενέργεια ${id} δεν βρέθηκε στο SoftOne (ίσως διαγράφηκε ήδη).`);
+  if (!canManageTask(t, user)) throw new Error("Μόνο ο υπεύθυνος της ενέργειας μπορεί να την αλλάξει ή να τη διαγράψει.");
+  return t;
+}
+
+export interface TaskEditInput {
+  title: string;
+  date: string;
+  /** calls / emails / meetings only */
+  time?: string;
+  /** ACTPRSN; undefined = keep */
+  ownerId?: string;
+  /** PRJC; "" = no project, undefined = keep */
+  projectId?: string;
+}
+
+/** «Επεξεργασία»: sends only what differs from SoftOne's current values; nothing changed → no call. */
+export async function editTask(id: string, doctorId: string, input: TaskEditInput, user: Session) {
+  const t = await ownItem(id, doctorId, user);
+  const kind = t.kind ?? "TASK";
+  const edit: TaskEdit = {};
+  if (input.title !== t.title) edit.title = input.title;
+  if (input.date !== t.dueDate || (kind !== "TASK" && input.time !== t.time)) {
+    edit.date = input.date;
+    if (kind !== "TASK") edit.time = input.time;
+  }
+  if (input.ownerId !== undefined && input.ownerId !== t.userId) edit.ownerId = input.ownerId;
+  if (input.projectId !== undefined && input.projectId !== (t.projectId ?? "")) edit.projectId = input.projectId || null;
+  if (Object.keys(edit).length === 0) return;
+  await db().tasks.edit(id, edit, kind);
+}
+
+/** «Διαγραφή»: delData on the item's own object – permanent (his choice over ACTSTATUS 4, 2026-12-14). */
+export async function deleteTask(id: string, doctorId: string, user: Session) {
+  const t = await ownItem(id, doctorId, user);
+  await db().tasks.remove(id, t.kind ?? "TASK");
 }
 
 export function reopenTask(id: string, kind: ActionKind = "TASK") {

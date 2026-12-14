@@ -3,7 +3,7 @@
  * Rows come with lowercase/camelCase SoftOne column names as produced by the scripts.
  */
 import { S1Error } from "./client";
-import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferLine, OfferStatus, Product } from "../../domain/types";
+import type { ActivityType, CheckIn, Consent, DailyReport, DailyReportItem, Doctor, Task, TaskEdit, NewNextAction, NewCallLog, NextActionKind, ActionKind, TimelineEntry, TimelineKind, TimelineSearchHit, TimelineSearchLineItem, TimelineSearchUnit, DoctorRank, Equipment, EquipmentCategory, MachineCatalog, Hospital, HospitalRef, Offer, ProjectSummary, NewS1Project, ProjectDetail, ProjectOffer, NewS1Offer, OfferCalc, OfferLine, OfferStatus, Product } from "../../domain/types";
 import { athensToIso, athensToday } from "../../../lib/athens";
 import { marksFromIds } from "./project-marks";
 
@@ -591,6 +591,30 @@ export function taskPatchToSetData(patch: Partial<Task>): Record<string, Array<R
   if (patch.status) h.ACTSTATUS = patch.status === "DONE" ? TASK_STATUS_DONE : TASK_STATUS_OPEN;
   if (patch.title !== undefined) h.COMMENTS = patch.title;
   if (patch.dueDate !== undefined) h.DUEDATE = patch.dueDate;
+  return { SOACTION: [h] };
+}
+/**
+ * «Επεξεργασία» → header delta on the item's own object. The date field depends on the object: DUEDATE on SOTASK,
+ * FROMDATE "yyyy-mm-dd hh:mm" on SOCALL/SOEMAIL/SOMEETING (both need date and time). PRJC "" removes the link –
+ * ASSUMED, the first field the CRM clears (2026-12-14).
+ */
+export function taskEditToSetData(e: TaskEdit, kind: ActionKind): Record<string, Array<Record<string, unknown>>> {
+  const h: Record<string, unknown> = {};
+  if (e.title !== undefined) h.COMMENTS = e.title;
+  if (e.date !== undefined) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) throw new Error(`Μη έγκυρη ημερομηνία: ${e.date}`);
+    if (kind === "TASK") h.DUEDATE = e.date;
+    else {
+      if (!e.time || !/^\d{2}:\d{2}$/.test(e.time)) throw new Error(`Μη έγκυρη ώρα: ${e.time ?? ""}`);
+      h.FROMDATE = `${e.date} ${e.time}`;
+    }
+  }
+  if (e.ownerId !== undefined) {
+    if (!/^\d+$/.test(e.ownerId)) throw new Error(`Μη έγκυρος υπεύθυνος: ${e.ownerId}`);
+    h.ACTPRSN = Number(e.ownerId);
+  }
+  if (e.projectId === null) h.PRJC = "";
+  else if (e.projectId !== undefined) Object.assign(h, prjcField(e.projectId));
   return { SOACTION: [h] };
 }
 /**
