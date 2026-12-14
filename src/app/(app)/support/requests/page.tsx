@@ -46,7 +46,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                     {o.revisionReason && <div className="text-xs text-amber-800 mt-0.5">{el.revise.reason.replace("2. ", "")}: {o.revisionReason}</div>}
                   </div>
                   <div className="text-right">
-                    <div className="font-bold tabular-nums">{fmtEur(o.total)}</div>
+                    <div className="font-bold tabular-nums">{fmtEur(o.total, true)}</div>
                     <span className="text-xs text-brand-700 font-semibold">{el.supportArea.price} ›</span>
                   </div>
                 </Link>
@@ -70,7 +70,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                   </span>
                 </div>
                 <OfferStatusBadge status={o.status} />
-                <span className="font-semibold tabular-nums">{fmtEur(o.total)}</span>
+                <span className="font-semibold tabular-nums">{fmtEur(o.total, true)}</span>
               </li>
             ))}
           </ul>

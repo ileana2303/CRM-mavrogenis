@@ -74,7 +74,7 @@ export default async function ProjectViewPage({
           {row(el.projects.createdAt, fmtDate(project.createdAt))}
           {row(el.projects.updatedAt, fmtDate(project.updatedAt))}
           {row(el.projects.lastOffer, latest ? fmtDate(latest.date) : "—")}
-          {row(el.projects.offerValue, latest ? fmtEur(latest.net) : "—")}
+          {row(el.projects.offerValue, latest ? fmtEur(latest.net, true) : "—")}
         </dl>
         <ProjectMarks marks={project.marks} />
         {!project.active && (
@@ -148,7 +148,7 @@ export default async function ProjectViewPage({
                   </td>
                   <td className="tabular-nums whitespace-nowrap">{fmtDate(o.date)}</td>
                   <td>{o.series}</td>
-                  <td className="text-right tabular-nums font-semibold">{fmtEur(o.net)}</td>
+                  <td className="text-right tabular-nums font-semibold">{fmtEur(o.net, true)}</td>
                   <td>
                     {o.cancelled ? (
                       <Badge tone="gray">{el.projects.offerCancelled}</Badge>

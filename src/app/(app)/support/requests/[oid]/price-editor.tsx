@@ -32,8 +32,8 @@ export function PriceEditor({ lines, readOnly }: { lines: OfferLine[]; readOnly:
               <td className="pt-4">{l.lineNo}</td>
               <td className="pt-4 font-mono">{l.productCode}</td>
               <td className="pt-4 text-right">{l.qty}</td>
-              <td className="pt-4 text-right tabular-nums">{fmtEur(l.floorPrice)}</td>
-              {lines.some((x) => x.prevPrice != null) && <td className="pt-4 text-right tabular-nums text-[var(--muted)]">{l.prevPrice != null ? fmtEur(l.prevPrice) : "—"}</td>}
+              <td className="pt-4 text-right tabular-nums">{fmtEur(l.floorPrice, true)}</td>
+              {lines.some((x) => x.prevPrice != null) && <td className="pt-4 text-right tabular-nums text-[var(--muted)]">{l.prevPrice != null ? fmtEur(l.prevPrice, true) : "—"}</td>}
               <td>
                 <input
                   type="number"
@@ -60,7 +60,7 @@ export function PriceEditor({ lines, readOnly }: { lines: OfferLine[]; readOnly:
                   onChange={(e) => setRows((r) => r.map((x, j) => (j === i ? { ...x, s: Number(e.target.value) } : x)))}
                 />
               </td>
-              <td className="pt-4 text-right font-semibold tabular-nums">{fmtEur(prices[i])}</td>
+              <td className="pt-4 text-right font-semibold tabular-nums">{fmtEur(prices[i], true)}</td>
             </tr>
           ))}
         </tbody>
@@ -69,7 +69,7 @@ export function PriceEditor({ lines, readOnly }: { lines: OfferLine[]; readOnly:
             <td colSpan={lines.some((l) => l.prevPrice != null) ? 7 : 6} className="text-right font-semibold">
               {el.app.total}
             </td>
-            <td className="text-right font-bold tabular-nums">{fmtEur(sum(prices))}</td>
+            <td className="text-right font-bold tabular-nums">{fmtEur(sum(prices), true)}</td>
           </tr>
         </tfoot>
       </table>

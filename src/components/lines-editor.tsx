@@ -72,7 +72,7 @@ export function LinesEditor({ products, initial }: { products: Product[]; initia
                 <td>
                   <PctInput value={r.specialDiscountPct} onChange={(v) => update(i, { specialDiscountPct: v })} />
                 </td>
-                <td className="text-right font-semibold tabular-nums pt-4">{fmtEur(prices[i])}</td>
+                <td className="text-right font-semibold tabular-nums pt-4">{fmtEur(prices[i], true)}</td>
                 <td>
                   <button type="button" className="btn-ghost text-danger-500" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>
                     ✕
@@ -86,7 +86,7 @@ export function LinesEditor({ products, initial }: { products: Product[]; initia
               <td colSpan={6} className="text-right font-semibold">
                 {el.app.total}
               </td>
-              <td className="text-right font-bold tabular-nums">{fmtEur(total)}</td>
+              <td className="text-right font-bold tabular-nums">{fmtEur(total, true)}</td>
               <td />
             </tr>
           </tfoot>
@@ -127,13 +127,13 @@ export function LinesEditor({ products, initial }: { products: Product[]; initia
             </label>
             <div className="col-span-2 flex justify-between items-center pt-1 border-t border-[var(--line)]">
               <span className="text-sm text-[var(--muted)]">{el.projects.offerPrice}</span>
-              <span className="font-bold tabular-nums">{fmtEur(prices[i])}</span>
+              <span className="font-bold tabular-nums">{fmtEur(prices[i], true)}</span>
             </div>
           </div>
         ))}
         <div className="flex justify-between items-center px-1">
           <span className="font-semibold">{el.app.total}</span>
-          <span className="font-bold tabular-nums text-lg">{fmtEur(total)}</span>
+          <span className="font-bold tabular-nums text-lg">{fmtEur(total, true)}</span>
         </div>
       </div>
 
