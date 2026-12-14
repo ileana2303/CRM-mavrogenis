@@ -1061,12 +1061,14 @@ paths:
           the customer's projects (top-level `projects`) for the new-task picker.
         * «Η μέρα μου» (top of the dashboard): `{ prsn, actStatus: "0,1,2,5,6", toDate }`, all customers. `toDate` means:
           tasks (3000) with DUEDATE ≤ toDate, but calls / emails / meetings only with FROMDATE **on** toDate (earlier ones are not returned).
+        * «Ημερολόγιο»: `{ prsn: "59,450", actStatus: "0,1,2,3,5,6", fromDate, finalDate }`. `prsn` is an IN list; `fromDate` /
+          `finalDate` bound DUEDATE on tasks (3000) and the day of FROMDATE on the rest, both inclusive (script read 2026-12-14).
 
         Series 1000, 1003, 3000, 2003 only, newest FROMDATE first. Optional filter `prjc`. Kind from `soredir`
         (1 call, 2 meeting, 3 task, 4 email); series 1003 also marks an email.
         `projects` (when `trdr` is given) are the customer's CRM projects (COMPANY, PRJCRM 2), as in
         `api.crm.customers/projects`; `null` without `trdr`.
-      x-code: provider.tasks.pendingsByDoctor / listByUser → mappers.rowToTask
+      x-code: provider.tasks.pendingsByDoctor / listByUser / listForCalendar → mappers.rowToTask
       requestBody:
         required: true
         content:
@@ -1077,10 +1079,12 @@ paths:
               properties:
                 clientID: { type: string }
                 trdr: { type: integer }
-                prsn: { type: integer }
+                prsn: { type: [integer, string], description: "one PRSN, or a comma list (IN)" }
                 prjc: { type: integer, description: "not sent by the app" }
                 actStatus: { type: string, description: "comma list of ActStatus" }
-                toDate: { type: string, format: date }
+                fromDate: { type: string, format: date, description: "tasks DUEDATE ≥, others FROMDATE day ≥" }
+                finalDate: { type: string, format: date, description: "tasks DUEDATE ≤, others FROMDATE day ≤" }
+                toDate: { type: string, format: date, description: "tasks DUEDATE ≤, others FROMDATE day = (sic)" }
       responses:
         "200":
           description: Pending rows (+ projects when called with trdr)
@@ -1416,6 +1420,7 @@ components:
         comments: { type: string }
         dueDate: { type: string, description: tasks }
         fromDate: { type: string }
+        finalDate: { type: string, description: "a meeting's end when later the same day; on done calls / emails the done stamp" }
         actPrsn: {}
         actPrsn_prsnin_name: { type: string }
         actPrsn_prsnin_name2: { type: string }
