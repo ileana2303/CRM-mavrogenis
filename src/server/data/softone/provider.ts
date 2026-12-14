@@ -313,8 +313,6 @@ export const softOneProvider: DataProvider = {
     // With a sort SoftOne orders (before the 200-row page) and the CRM keeps that order; without one, newest first as before.
     async listByDoctor(doctorId, sort) {
       const params = { trdr: Number(doctorId), page: 1, pageSize: 200, ...(sort ? { sort: sortParam(sort) } : {}) };
-      // TEMP (2026-12-14): the whole request, clientID included, to test sort on SoftOne – remove after
-      console.log(`[s1] POST ${process.env.S1_URL}/JS/api.crm.offers/list`, JSON.stringify({ clientID: await clientId(), ...params }, null, 2));
       const res = await js<S1OfferRow[]>("api.crm.offers", "list", params);
       const offers = (res.data ?? []).map(rowToOffer);
       return sort ? offers : offers.sort((a, b) => b.date.localeCompare(a.date));
