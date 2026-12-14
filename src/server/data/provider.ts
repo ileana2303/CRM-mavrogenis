@@ -21,6 +21,7 @@ import type {
   ProjectSort,
   ProjectSummary,
   ProjectDetail,
+  ProjectEdit,
   NewS1Project,
   NewS1Offer,
   OfferCalc,
@@ -120,6 +121,8 @@ export interface ProjectsRepo {
   detail(id: string): Promise<ProjectDetail | null>;
   /** setData PRJC key = prjc, form _CRM_, header delta {PRJSTATE} */
   setState(id: string, stateId: string): Promise<void>;
+  /** «Επεξεργασία»: setData PRJC key, form _CRM_, with the header fields that differ from `current` (none → no call) */
+  edit(id: string, edit: ProjectEdit, current: ProjectDetail): Promise<void>;
   listByUser(userId: string): Promise<Project[]>;
   listAll(): Promise<Project[]>;
   findById(id: string): Promise<Project | null>;

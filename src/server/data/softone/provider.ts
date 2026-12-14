@@ -10,7 +10,7 @@ import type { CheckIn, Doctor, MachineCatalog, MachineListKind, MachineRef, Sale
 import type { DataProvider, DoctorSearch, TimelineSearchQuery } from "../provider";
 import { S1Client, S1Error, s1ConfigFromEnv } from "./client";
 import { sortParam } from "@/lib/sort";
-import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskEditToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
+import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskEditToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, projectEditToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
 
 class NotImplemented extends Error {
   constructor(what: string) {
@@ -261,6 +261,13 @@ export const softOneProvider: DataProvider = {
         if (e instanceof S1Error && /login|credentials|clientid/i.test(e.message)) redirect("/login?expired=1");
         throw e;
       }
+    },
+    async edit(id, edit, current) {
+      if (!/^\d+$/.test(id)) throw new Error(`Μη έγκυρο project: ${id}`);
+      const data = projectEditToSetData(edit, current);
+      if (!data) return;
+      const cid = await clientId();
+      await s1.setData(cid, "PRJC", data, Number(id), CRM_FORM);
     },
     async setState(id, stateId) {
       const cid = await clientId();

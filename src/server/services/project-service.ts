@@ -5,6 +5,7 @@ import type {
   FollowUp,
   NewS1Project,
   NewS1Offer,
+  ProjectEdit,
   Offer,
   OfferLine,
   Project,
@@ -62,6 +63,14 @@ export function createProjectForDoctor(input: NewS1Project, user: Session) {
 /** One project from SoftOne (getData PRJC _CRM_) – header and its offers */
 export function getProjectDetail(id: string) {
   return db().projects.detail(id);
+}
+
+/** «Επεξεργασία» of a project: compared with SoftOne's current header, only the changed fields are sent. */
+export async function updateProject(id: string, edit: ProjectEdit) {
+  const current = await db().projects.detail(id);
+  if (!current) throw new Error(`Το project ${id} δεν βρέθηκε στο SoftOne.`);
+  await db().projects.edit(id, edit, current);
+  return current;
 }
 
 /** Stage change from the project screen → PRJC.PRJSTATE */
