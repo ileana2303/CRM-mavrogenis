@@ -43,11 +43,12 @@ export function TimelineButton({
   const [result, setResult] = useState<TimelineResult | null>(null);
   const [pending, start] = useTransition();
 
+  const reload = () => start(async () => setResult(await load(id)));
   const show = () => {
     onOpen?.();
     setOpen(true);
     setResult(null);
-    start(async () => setResult(await load(id)));
+    reload();
   };
 
   return (
@@ -75,7 +76,11 @@ export function TimelineButton({
           ) : result.entries.length === 0 ? (
             <Empty>{el.timeline.empty}</Empty>
           ) : (
-            <Timeline entries={result.entries} currentId={currentId} />
+            <Timeline
+              entries={result.entries}
+              currentId={currentId}
+              onChanged={(change, changedId) => (change === "deleted" && changedId === currentId ? setOpen(false) : reload())}
+            />
           )}
         </div>
       </Modal>

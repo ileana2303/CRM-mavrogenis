@@ -8,6 +8,7 @@ import type { TimelineEntry } from "@/server/domain/types";
 import { Icon } from "./icons";
 import { kindMeta } from "./kind-icon";
 import { OfferItemsToggle } from "./timeline-offer-items";
+import { TaskEditButtons, type TaskChange } from "./task-edit-buttons";
 
 export { KindIcon } from "./kind-icon";
 
@@ -43,8 +44,17 @@ function TimelineDate({ label, at, className }: { label: string; at: string; cla
 /**
  * Vertical timeline, newest first, grouped by day (Athens). Used from client modals.
  * `currentId` marks the entry the user came from (the Εκκρεμότητα whose chain is shown).
+ * Entries that carry `task` (the logged-in salesperson's own actions) get «Επεξεργασία» / «Διαγραφή».
  */
-export function Timeline({ entries, currentId }: { entries: TimelineEntry[]; currentId?: string }) {
+export function Timeline({
+  entries,
+  currentId,
+  onChanged,
+}: {
+  entries: TimelineEntry[];
+  currentId?: string;
+  onChanged?: (change: TaskChange, id: string) => void;
+}) {
   const days = groupByAthensDay(entries);
 
   return (
@@ -87,9 +97,12 @@ export function Timeline({ entries, currentId }: { entries: TimelineEntry[]; cur
                           </span>
                         )}
                       </div>
-                      <time dateTime={e.at} title={fmtDateTime(e.at)} className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium tabular-nums text-slate-600">
-                        {fmtTime(e.at)}
-                      </time>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {e.task && <TaskEditButtons task={e.task} linked={entries.length > 1} onChanged={(c) => onChanged?.(c, e.id)} />}
+                        <time dateTime={e.at} title={fmtDateTime(e.at)} className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium tabular-nums text-slate-600">
+                          {fmtTime(e.at)}
+                        </time>
+                      </div>
                     </div>
                     {(hasPrimaryDetails || e.amount !== undefined || e.comments) && (
                       <dl className="mt-3 grid grid-cols-4 gap-x-1.5 rounded-xl bg-slate-50 px-2 py-2.5 text-sm text-slate-900 sm:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] sm:gap-x-4 sm:px-3">
