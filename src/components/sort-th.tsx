@@ -2,7 +2,7 @@ import Link from "next/link";
 
 /**
  * A table header that sorts through the URL (?sort=<field>&dir=asc|desc). The server sends it on to SoftOne, which
- * does the sorting: the CRM never re-orders rows itself. First click → ascending, next click on the same column flips.
+ * does the sorting (offers' «Κλειστή» is the one the CRM sorts). First click → ascending, next click flips.
  */
 export function SortTh({
   field,
