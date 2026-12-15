@@ -442,7 +442,7 @@ export interface TimelineEntry {
   label?: string;
   /** SoftOne document code, e.g. ΕΚΚΡ000005 */
   code: string;
-  /** ACTSTATUS 0–6 (action timeline only) */
+  /** ACTSTATUS 0–6 on CRM actions (getTimeline actions + the SOACTIONS chain) */
   status?: number;
   crmStatus?: string;
   crmStatusName?: string;
