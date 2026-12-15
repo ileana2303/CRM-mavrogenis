@@ -691,7 +691,7 @@ export function rowToTimelineEntry(r: S1TimelineRow): TimelineEntry {
  *   api.crm.projects/getTimeline {prjc}  → { unit: "crm" | "emporiko", id, soredir, sosource, trndate, code, comments?, amnt, fprms, image }
  *   api.crm.customers/getTimeline {trdr} → { OBJTYPE: "1" document | "2" action, ID, SOREDIR, SOSOURCE, TFPRMS, TRNDATE, CODE,
  *                                            COMMENTS?, AMNT, FPRMS, IMAGE, REDIR, COMPANY, CCCCRMSTATUS?, CCCCRMSTATUSNAME?,
- *                                            SALESMANNAME?, FROMDATE?, FINALDATE? }
+ *                                            ACTSTATUS? (actions), SALESMANNAME?, FROMDATE?, FINALDATE? }
  * SOREDIR on actions: 1 call, 2 meeting, 3 task, 4 email (0 = plain SOACTION → OTHER). Commercial rows (unit emporiko / OBJTYPE 1) = offers.
  * fprms (SoftOne's type name) is shown as is.
  */
@@ -704,14 +704,21 @@ export function rowToDocTimelineEntry(r: S1TimelineRow, amountBasis: "NET" | "TO
   const commercial = unit === "emporiko" || pickCol(r, "objtype") === "1";
   const kind: TimelineKind = commercial ? "OFFER" : (KIND_BY_SOREDIR[pickCol(r, "soredir") ?? ""] ?? "OTHER");
   const amount = Number(pickCol(r, "amnt") ?? NaN);
+  const actSt = pickCol(r, "actStatus", "actstatus");
+  const crmSt = pickCol(r, "ccccrmstatus");
+  let crmStatusName = pickCol(r, "ccccrmstatusname");
+  if (commercial && !crmStatusName && crmSt !== undefined && crmSt !== "") {
+    const s = String(crmSt);
+    crmStatusName = s === "1" ? "Αίτημα" : s === "2" ? "Τιμολογήθηκε" : "Στάλθηκε";
+  }
   return {
     // action and document ids are separate number ranges
     id: `${commercial ? "doc" : "act"}:${id}`,
     kind,
     label: pickCol(r, "fprms"),
     code: pickCol(r, "code") ?? "",
-    crmStatus: pickCol(r, "ccccrmstatus"),
-    crmStatusName: pickCol(r, "ccccrmstatusname"),
+    ...(commercial ? { crmStatus: crmSt, crmStatusName } : {}),
+    ...(!commercial && actSt !== undefined && actSt !== "" ? { status: Number(actSt) } : {}),
     salesmanName: pickCol(r, "salesmanname"),
     at,
     fromDate: s1DateTimeToIso(pickCol(r, "fromdate")),
