@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { Icon } from "./icons";
-import { LAST_SEARCH_COOKIE, TYPED_REQUEST_DEBOUNCE_MS } from "@/lib/constants";
+import { TYPED_REQUEST_DEBOUNCE_MS } from "@/lib/constants";
+import { CUSTOMER_SEARCH_CACHE_KEY } from "@/lib/customer-list-nav";
 import { InputClearButton } from "./input-clear";
+import { OpenCustomerLink } from "./open-customer-link";
 
 interface Row {
   id: string;
@@ -19,12 +21,10 @@ interface Row {
  * One search box that queries /api/customers/search while the user types (debounced).
  * Enter still submits to /customers/results for a full page / deep link.
  */
-const CACHE_KEY = "de-crm.search";
-
-/** last answer, kept per tab so «Πίσω» shows it instantly instead of asking SoftOne again */
+/** last answer, kept per tab so returning with ?q= shows it instantly instead of asking SoftOne again */
 function readCache(): { q: string; rows: Row[] } | null {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
+    const raw = sessionStorage.getItem(CUSTOMER_SEARCH_CACHE_KEY);
     return raw ? (JSON.parse(raw) as { q: string; rows: Row[] }) : null;
   } catch {
     return null;
@@ -32,7 +32,7 @@ function readCache(): { q: string; rows: Row[] } | null {
 }
 function writeCache(q: string, rows: Row[]) {
   try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ q, rows }));
+    sessionStorage.setItem(CUSTOMER_SEARCH_CACHE_KEY, JSON.stringify({ q, rows }));
   } catch {
     /* private mode etc. */
   }
@@ -50,7 +50,7 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
   useEffect(() => {
     if (!initialQ.trim()) {
       try {
-        sessionStorage.removeItem(CACHE_KEY);
+        sessionStorage.removeItem(CUSTOMER_SEARCH_CACHE_KEY);
       } catch {
         /* ignore */
       }
@@ -67,12 +67,11 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
     }
   }, [initialQ]);
 
-  // the term lives in the URL (?q=) and a cookie so «Πίσω» from a customer lands on the same list
+  // keep ?q= in the URL for refresh / share while searching; cleared when opening a customer (see OpenCustomerLink)
   useEffect(() => {
     const term = q.trim();
     const url = term ? `/customers?q=${encodeURIComponent(term)}` : "/customers";
     if (window.location.pathname + window.location.search !== url) window.history.replaceState(null, "", url);
-    document.cookie = `${LAST_SEARCH_COOKIE}=${encodeURIComponent(term)}; path=/; max-age=86400; samesite=lax`;
   }, [q]);
 
   useEffect(() => {
@@ -159,9 +158,9 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
           {rows.map((d) => (
             <li key={d.id} className="card p-4 flex flex-col gap-2">
               <div>
-                <Link href={`/customers/${d.id}`} className="font-semibold text-brand-800 hover:underline">
+                <OpenCustomerLink href={`/customers/${d.id}`} className="font-semibold text-brand-800 hover:underline">
                   {d.name}
-                </Link>
+                </OpenCustomerLink>
                 <p className="text-sm text-[var(--muted)]">
                   {el.customer.mobile}: {d.mobile || "—"}
                 </p>
@@ -171,12 +170,12 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
                 {d.afm && <p className="text-xs text-[var(--muted)]">ΑΦΜ {d.afm}</p>}
               </div>
               <div className="flex gap-2 mt-auto pt-1">
-                <Link href={`/customers/${d.id}`} className="btn-primary flex-1">
+                <OpenCustomerLink href={`/customers/${d.id}`} className="btn-primary flex-1">
                   {el.app.open}
-                </Link>
-                <Link href={`/customers/${d.id}/edit`} className="btn-secondary flex-1">
+                </OpenCustomerLink>
+                <OpenCustomerLink href={`/customers/${d.id}/edit`} className="btn-secondary flex-1">
                   {el.customer.edit}
-                </Link>
+                </OpenCustomerLink>
               </div>
             </li>
           ))}

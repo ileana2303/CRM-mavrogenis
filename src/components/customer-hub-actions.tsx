@@ -56,7 +56,7 @@ export function CustomerHubActions({
               <Icon.history size={18} />
               {el.timeline.title}
             </TimelineButton>
-            <Link href={editHref} className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap">
+            <Link href={editHref} prefetch={false} className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap">
               <Icon.pen size={18} />
               {el.customer.edit}
             </Link>
@@ -102,7 +102,7 @@ export function CustomerHubActions({
                   <Icon.history size={18} />
                   {el.timeline.title}
                 </TimelineButton>
-                <Link href={editHref} role="menuitem" className={menuItem} onClick={closeMenu}>
+                <Link href={editHref} prefetch={false} role="menuitem" className={menuItem} onClick={closeMenu}>
                   <Icon.pen size={18} />
                   {el.customer.edit}
                 </Link>

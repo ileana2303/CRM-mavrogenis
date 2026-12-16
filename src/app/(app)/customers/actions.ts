@@ -2,6 +2,7 @@
 
 import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { revalidateCustomerRoutes } from "@/lib/revalidate-customer";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/current-user";
 import type { ActivityType, DoctorRank } from "@/server/domain/types";
@@ -69,7 +70,7 @@ export async function saveDoctorAction(fd: FormData): Promise<ActionResult> {
     doctor = id ? await updateDoctor(id, input) : await createDoctor(input, user);
   });
   if (failed || !doctor) return failed ?? { error: "Δεν επιστράφηκε πελάτης από το SoftOne." };
-  revalidatePath("/customers");
+  revalidateCustomerRoutes(doctor.id);
   redirect(goConsent ? `/customers/${doctor.id}/consent` : `/customers/${doctor.id}`);
 }
 

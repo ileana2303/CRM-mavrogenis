@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
-import { LAST_SEARCH_COOKIE } from "@/lib/constants";
 import { safeDashboardBackHref } from "@/lib/timeline-search-return";
 import { BackLink, Badge, Notice, PageTitle } from "@/components/ui";
 import { CheckInButtons } from "@/components/check-in-buttons";
@@ -24,9 +22,7 @@ export default async function HubPage({ params, searchParams }: { params: Promis
   const { id } = await params;
   const { saved, back } = await searchParams;
   const fromTimeline = safeDashboardBackHref(back);
-  // «Πίσω» goes up to the customer list, reopening the last search (cookie) when there is one
-  const lastQ = (await cookies()).get(LAST_SEARCH_COOKIE)?.value ?? "";
-  const backHref = fromTimeline ?? (lastQ ? `/customers?q=${encodeURIComponent(lastQ)}` : "/customers");
+  const backHref = fromTimeline ?? "/customers";
   const doctor = await getDoctor(id);
   if (!doctor) notFound();
   const [consent, openRes, pending, projects, people] = await Promise.all([
