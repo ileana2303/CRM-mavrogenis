@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OpenCustomerLink } from "@/components/open-customer-link";
 import { BackLink, Card, Empty, Notice, PageTitle } from "@/components/ui";
 import { el } from "@/lib/i18n/el";
 import { doctorFullName, searchDoctors } from "@/server/services/customer-service";
@@ -54,9 +55,9 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
             <li key={d.id} className="card p-4 flex flex-col gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <Link href={`/customers/${d.id}`} className="font-semibold text-brand-800 hover:underline">
+                  <OpenCustomerLink href={`/customers/${d.id}`} className="font-semibold text-brand-800 hover:underline">
                     {doctorFullName(d)}
-                  </Link>
+                  </OpenCustomerLink>
                   <p className="text-sm text-[var(--muted)]">
                     {el.customer.mobile}: {d.mobile || "—"}
                   </p>
@@ -67,12 +68,12 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
                 </div>
               </div>
               <div className="flex gap-2 mt-auto pt-1">
-                <Link href={`/customers/${d.id}`} className="btn-primary flex-1">
+                <OpenCustomerLink href={`/customers/${d.id}`} className="btn-primary flex-1">
                   {el.app.open}
-                </Link>
-                <Link href={`/customers/${d.id}/edit`} className="btn-secondary flex-1">
+                </OpenCustomerLink>
+                <OpenCustomerLink href={`/customers/${d.id}/edit`} className="btn-secondary flex-1">
                   {el.customer.edit}
-                </Link>
+                </OpenCustomerLink>
               </div>
             </li>
           ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Select } from "./select";
 import { Icon } from "./icons";
 import { el } from "@/lib/i18n/el";
@@ -12,6 +12,10 @@ import type { Hospital } from "@/server/domain/types";
  */
 export function HospitalPicker({ options, defaultValue }: { options: Hospital[]; defaultValue: Hospital[] }) {
   const [picked, setPicked] = useState<Hospital[]>(defaultValue);
+  const linkedKey = defaultValue.map((h) => h.id).join("\0");
+  useEffect(() => {
+    setPicked(defaultValue);
+  }, [linkedKey]); // eslint-disable-line react-hooks/exhaustive-deps -- sync when server doctor links change
   const taken = new Set(picked.map((h) => h.id));
   const add = (id: string) => {
     const h = options.find((o) => o.id === id);

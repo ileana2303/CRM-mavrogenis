@@ -10,6 +10,12 @@ export default async function EditDoctorPage({ params }: { params: Promise<{ id:
   const [doctor, hospitals] = await Promise.all([getDoctor(id), listHospitals()]);
   if (!doctor) notFound();
   return (
-    <DoctorForm doctor={doctor} hospitals={hospitals} title={el.customer.editTitle} backHref={`/customers/${id}`} />
+    <DoctorForm
+      key={`${doctor.id}-${doctor.updatedAt}`}
+      doctor={doctor}
+      hospitals={hospitals}
+      title={el.customer.editTitle}
+      backHref={`/customers/${id}`}
+    />
   );
 }

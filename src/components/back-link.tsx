@@ -4,7 +4,7 @@ import { el } from "@/lib/i18n/el";
 /**
  * «Πίσω» = go UP to the parent screen (`href`), never browser-history back:
  * after /customers/x/edit → Άκυρο → /customers/x, «Πίσω» must lead to /customers, not back into the edit form.
- * Each page passes its parent; the customer hub passes the last search (/customers?q=…) so the list is restored.
+ * Each page passes its parent; the customer hub passes `/customers` (empty search).
  */
 export function BackLink({ href, label }: { href: string; label?: string }) {
   return (
