@@ -1,5 +1,40 @@
-const CACHE_NAME = "colai-pwa-v2";
-const PRECACHE_URLS = ["/", "/offline", "/manifest.webmanifest"];
+const CACHE_NAME = "colai-pwa-v3";
+/** Offline shell only — do not precache `/` or app routes (stale CRM data on iPad PWA). */
+const PRECACHE_URLS = ["/offline", "/manifest.webmanifest"];
+
+const APP_ROUTE_PREFIXES = [
+  "/customers",
+  "/dashboard",
+  "/my-day",
+  "/calendar",
+  "/support",
+  "/manager",
+  "/kpis",
+  "/login",
+  "/forgot",
+  "/reset",
+];
+
+function isRscRequest(request) {
+  const accept = request.headers.get("accept") ?? "";
+  return accept.includes("text/x-component");
+}
+
+function isAppPagePath(pathname) {
+  if (pathname === "/") return true;
+  return APP_ROUTE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/** Icons and manifest only — everything else must hit the network. */
+function isCacheableStatic(pathname) {
+  return pathname.startsWith("/icons/") || pathname === "/manifest.webmanifest";
+}
+
+function shouldBypassCache(request) {
+  if (isRscRequest(request)) return true;
+  if (request.headers.get("next-router-prefetch")) return true;
+  return isAppPagePath(new URL(request.url).pathname);
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -23,24 +58,26 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
 
-  // Only handle same-origin requests.
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API calls or Next.js build assets/chunks.
-  // These must always come from network to avoid stale-client crashes after deploys.
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) {
     return;
   }
 
-  // Navigation requests: network-first, offline fallback
   if (event.request.mode === "navigate") {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match("/offline"))
-    );
+    event.respondWith(fetch(event.request).catch(() => caches.match("/offline")));
     return;
   }
 
-  // Static assets: cache-first
+  // Next.js client navigations: RSC flights and app paths — never serve from Cache API.
+  if (shouldBypassCache(event.request)) {
+    return;
+  }
+
+  if (!isCacheableStatic(url.pathname)) {
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
