@@ -5,7 +5,9 @@ import { DateInput } from "./date-input";
 import { createPortal } from "react-dom";
 import { el } from "@/lib/i18n/el";
 import { athensDate } from "@/lib/athens";
-import { ActionForm, type ActionResult } from "./action-form";
+import { MutationForm, MutationSubmit } from "./mutation-form";
+import { useLogCallMutation } from "@/hooks/mutations/customers";
+import { recordFromFormData } from "@/lib/api/form-data";
 import { DictationTextarea } from "./dictation-textarea";
 import { Icon } from "./icons";
 import { Modal } from "./modal";
@@ -44,7 +46,8 @@ function clearTap(doctorId: string) {
  * in the app, a banner offers «Καταγραφή κλήσης»: what was said (dictation) and optionally the next action, saved as a
  * done SOCALL plus a linked follow-up. Without the tap the same form is one tap away (the small button).
  */
-export function PhoneWithCallLog({ doctorId, phone, action }: { doctorId: string; phone: string; action: (fd: FormData) => Promise<ActionResult> }) {
+export function PhoneWithCallLog({ doctorId, phone }: { doctorId: string; phone: string }) {
+  const logCall = useLogCallMutation(doctorId);
   const [tapAt, setTapAt] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [callAt, setCallAt] = useState<number>(0);
@@ -111,7 +114,12 @@ export function PhoneWithCallLog({ doctorId, phone, action }: { doctorId: string
         )}
 
       <Modal open={open} onClose={() => setOpen(false)} title={el.callLog.title} footer={el.callLog.note} width="36rem">
-        <ActionForm action={action} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
+        <MutationForm
+          mutation={logCall}
+          buildBody={recordFromFormData}
+          onDone={() => clearTap(doctorId)}
+          className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left"
+        >
           <input type="hidden" name="doctorId" value={doctorId} />
           <CallTime defaultAt={callAt} />
           <TrnDateField />
@@ -126,11 +134,9 @@ export function PhoneWithCallLog({ doctorId, phone, action }: { doctorId: string
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
               Άκυρο
             </button>
-            <button className="btn-primary" onClick={() => clearTap(doctorId)}>
-              {el.callLog.save}
-            </button>
+            <MutationSubmit className="btn-primary">{el.callLog.save}</MutationSubmit>
           </div>
-        </ActionForm>
+        </MutationForm>
       </Modal>
     </>
   );

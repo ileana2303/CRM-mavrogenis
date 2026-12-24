@@ -7,6 +7,8 @@ const PUBLIC = ["/login", "/forgot", "/reset", "/manifest.webmanifest", "/sw.js"
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
+  // API routes enforce auth themselves (401 JSON). A redirect here breaks POST login/mutations.
+  if (pathname.startsWith("/api/")) return NextResponse.next();
 
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
   if (!session) {

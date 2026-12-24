@@ -115,7 +115,7 @@ confirm → `s1.resetPassword(clientID, new)` (`changePassword` **without** `old
 - **Open design point:** a clientID in an email link is a full SoftOne bearer token. Prefer the endpoint return a
   single-use, short-lived, reset-only token that `/reset` exchanges — Panagiotis's call (open item 14).
 
-**Errors** — forms that write to SoftOne use `ActionForm` (`src/components/action-form.tsx`): the action returns
+**Errors** — forms that write to SoftOne use `MutationForm` (`src/components/mutation-form.tsx`) + REST `/api/*`: a 422 returns
 `{ error }`, the message shows as an alert and the form keeps what was typed. Never let a SoftOne refusal throw into
 the error page. Missing SoftOne data is an error, never a silent «—» / empty fallback.
 

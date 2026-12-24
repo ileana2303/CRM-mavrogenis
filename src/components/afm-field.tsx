@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { TYPED_REQUEST_DEBOUNCE_MS } from "@/lib/constants";
 import { InputClearButton } from "./input-clear";
 import { isValidAfm, normalizeAfm } from "@/lib/afm";
-import { lookupAfmAction, type AfmLookupResult } from "@/app/(app)/customers/afm-actions";
+import { apiGet, ApiError } from "@/lib/api/http";
+import type { AfmLookupResult } from "@/server/api/afm-lookup";
 
 type Found = Extract<AfmLookupResult, { ok: true }>;
 
@@ -45,9 +46,14 @@ export function AfmField({ defaultValue = "" }: { defaultValue?: string }) {
   function lookup(target: string) {
     asked.current = target;
     start(async () => {
-      const r = await lookupAfmAction(target);
-      setResult(r);
-      if (r.ok) fill(r, false);
+      try {
+        const r = await apiGet<AfmLookupResult>(`/api/afm/${encodeURIComponent(target)}`);
+        setResult(r);
+        if (r.ok) fill(r, false);
+      } catch (e) {
+        const body = e instanceof ApiError ? (e.body as AfmLookupResult | undefined) : undefined;
+        setResult(body ?? { ok: false, error: e instanceof Error ? e.message : String(e) });
+      }
     });
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DateInput } from "./date-input";
 import { Icon } from "./icons";
 import { el } from "@/lib/i18n/el";
@@ -24,9 +24,19 @@ export function FilterDialog({ summary, title, children }: { summary: ReactNode;
     }, 200);
   };
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !ref.current?.open) return;
+      e.preventDefault();
+      close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} className="btn-secondary max-w-full" aria-haspopup="dialog">
+      <button type="button" onClick={() => ref.current?.show()} className="btn-secondary max-w-full" aria-haspopup="dialog">
         <Icon.filter size={18} className="shrink-0" />
         <span className="font-semibold">{el.filters.title}</span>
         <span className="hidden sm:inline h-5 w-px bg-[var(--line)]" aria-hidden />
@@ -38,13 +48,12 @@ export function FilterDialog({ summary, title, children }: { summary: ReactNode;
         // click on the backdrop (the dialog element itself, outside the panel) closes
         onClick={(e) => e.target === ref.current && close()}
         // Esc → same animated close instead of the instant native one
-        onCancel={(e) => {
-          e.preventDefault();
-          close();
-        }}
-        className="filter-dialog m-auto w-[min(92vw,32rem)] max-h-[85dvh] rounded-3xl p-0 bg-transparent backdrop:bg-slate-900/30 backdrop:backdrop-blur-sm"
+        className="filter-dialog app-dialog"
       >
-        <form method="get" className="rounded-3xl p-5 md:p-6 flex flex-col gap-5 bg-white border border-white/80 shadow-[0_30px_60px_-20px_rgba(16,36,70,0.45)]">
+        <form
+          method="get"
+          className="w-[min(92vw,32rem)] max-h-[85dvh] rounded-3xl p-5 md:p-6 flex flex-col gap-5 bg-white border border-white/80 shadow-[0_30px_60px_-20px_rgba(16,36,70,0.45)]"
+        >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-brand-800">{title ?? el.filters.title}</h2>
             <button type="button" autoFocus onClick={close} className="grid place-items-center size-10 rounded-xl text-[var(--muted)] hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200" aria-label={el.filters.close}>

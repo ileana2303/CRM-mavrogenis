@@ -7,8 +7,8 @@ import {
   getDoctor,
   listEquipment,
 } from "./customer-service";
-import { listOffersForDoctor } from "./offer-service";
-import { listProjectSummaries } from "./project-service";
+import { listOffersForDoctor, offersFromEnvelope } from "./offer-service";
+import { listProjectSummaries, projectSummariesFromEnvelope } from "./project-service";
 import { pendingForDoctor, taskView } from "./task-service";
 import { emporikoForAssistant } from "./customer-assistant-emporiko";
 import { offerFindoc } from "@/lib/offer-findoc";
@@ -34,8 +34,8 @@ export async function buildCustomerAssistantContext(
     getConsent(doctorId),
     listEquipment(doctorId),
     pendingForDoctor(doctorId),
-    SOON.projectList ? Promise.resolve(null) : listProjectSummaries(doctorId),
-    listOffersForDoctor(doctorId),
+    SOON.projectList ? Promise.resolve(null) : listProjectSummaries(doctorId).then(projectSummariesFromEnvelope),
+    listOffersForDoctor(doctorId).then(offersFromEnvelope),
     customerTimeline(doctorId).catch(() => [] as Awaited<ReturnType<typeof customerTimeline>>),
   ]);
 

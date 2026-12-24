@@ -4,25 +4,19 @@ import { useState } from "react";
 import { DateInput } from "./date-input";
 import { el } from "@/lib/i18n/el";
 import { athensDate } from "@/lib/athens";
-import { ActionForm, type ActionResult } from "./action-form";
+import { MutationForm, MutationSubmit } from "./mutation-form";
 import { Modal } from "./modal";
 import { Field } from "./ui";
 import { Select, type SelectOption } from "./select";
 import { OwnerSelect } from "./owner-select";
 import { TrnDateField } from "./trn-date-field";
+import { useAddTaskMutation } from "@/hooks/mutations/customers";
+import { addTaskBodyFromFormData } from "@/lib/api/form-data";
 
 /** «+ Νέα εκκρεμότητα» at the top right of the pending page: title, due date, optional project in a modal → SOTASK. */
-export function NewTaskButton({
-  action,
-  doctorId,
-  projects,
-}: {
-  action: (fd: FormData) => Promise<ActionResult>;
-  doctorId: string;
-  /** the customer's projects (api.crm.customers/projects) */
-  projects: SelectOption[];
-}) {
+export function NewTaskButton({ doctorId, projects }: { doctorId: string; projects: SelectOption[] }) {
   const [open, setOpen] = useState(false);
+  const mutation = useAddTaskMutation(doctorId);
 
   return (
     <>
@@ -30,9 +24,12 @@ export function NewTaskButton({
         {el.pending.add}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={el.pending.addTitle}>
-        <ActionForm action={action} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
-          <input type="hidden" name="doctorId" value={doctorId} />
-          {/* first in the form (his request) */}
+        <MutationForm
+          mutation={mutation}
+          buildBody={addTaskBodyFromFormData}
+          onDone={() => setOpen(false)}
+          className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left"
+        >
           <TrnDateField />
           <Field label={el.pending.newTitle} required>
             <input name="title" className="input" required autoFocus placeholder="Αποστολή προσφοράς OCT" />
@@ -50,9 +47,9 @@ export function NewTaskButton({
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
               Άκυρο
             </button>
-            <button className="btn-primary">{el.pending.addSave}</button>
+            <MutationSubmit className="btn-primary">{el.pending.addSave}</MutationSubmit>
           </div>
-        </ActionForm>
+        </MutationForm>
       </Modal>
     </>
   );

@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { fmtTime } from "@/lib/format";
-import { checkInAction, departWithReportAction } from "@/app/(app)/customers/actions";
-import { ActionForm } from "./action-form";
+import { MutationForm, MutationSubmit } from "./mutation-form";
+import { useCheckInMutation, useDepartMutation } from "@/hooks/mutations/customers";
 import { DictationTextarea } from "./dictation-textarea";
 import { Modal } from "./modal";
 import { NextActionFields } from "./next-action-fields";
 import { Field } from "./ui";
+import { recordFromFormData } from "@/lib/api/form-data";
 
 function getGeo(): Promise<{ lat?: number; lng?: number }> {
   return new Promise((resolve) => {
@@ -22,22 +23,17 @@ function getGeo(): Promise<{ lat?: number; lng?: number }> {
   });
 }
 
-/**
- * Άφιξη / Αναχώρηση (slide 24). Άφιξη is one tap. Αναχώρηση opens the visit report: what happened (dictation) and an
- * optional next action – saved on the same SOMEETING 2001 (FINALDATE + COMMENTS) with the follow-up linked to it.
- * Location is taken in the background (on arrival; on departure while the form is open).
- */
 export function CheckInButtons({ doctorId, open }: { doctorId: string; open: { arrivedAt: string } | null }) {
+  const checkIn = useCheckInMutation(doctorId);
+  const depart = useDepartMutation(doctorId);
   const [state, setState] = useState<{ arrivedAt?: string; departedAt?: string | null }>(open ? { arrivedAt: open.arrivedAt } : {});
-  const [pending, start] = useTransition();
   const [reporting, setReporting] = useState(false);
   const [geo, setGeo] = useState<{ lat?: number; lng?: number }>({});
-
-  const arrive = () =>
-    start(async () => {
-      const rec = await checkInAction(doctorId, "arrive", await getGeo());
-      if (rec) setState({ arrivedAt: rec.arrivedAt, departedAt: rec.departedAt });
-    });
+  const arrive = async () => {
+    if (checkIn.isPending) return;
+    const res = await checkIn.mutateAsync({ kind: "arrive", geo: await getGeo() });
+    if (res.ok && res.data) setState({ arrivedAt: (res.data as { arrivedAt: string }).arrivedAt, departedAt: (res.data as { departedAt?: string | null }).departedAt ?? null });
+  };
   const openReport = () => {
     setReporting(true);
     getGeo().then(setGeo);
@@ -60,8 +56,8 @@ export function CheckInButtons({ doctorId, open }: { doctorId: string; open: { a
         </div>
       </div>
       {!arrived ? (
-        <button onClick={arrive} disabled={pending} className="btn-accent">
-          {el.customer.arrival}
+        <button type="button" onClick={() => void arrive()} disabled={checkIn.isPending} className="btn-accent">
+          {checkIn.isPending ? el.app.loading : el.customer.arrival}
         </button>
       ) : (
         <button onClick={openReport} className="btn-danger">
@@ -70,7 +66,7 @@ export function CheckInButtons({ doctorId, open }: { doctorId: string; open: { a
       )}
 
       <Modal open={reporting} onClose={() => setReporting(false)} title={el.visitReport.title} footer={el.visitReport.note} width="36rem">
-        <ActionForm action={departWithReportAction} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
+        <MutationForm mutation={depart} buildBody={recordFromFormData} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
           <input type="hidden" name="doctorId" value={doctorId} />
           {geo.lat !== undefined && <input type="hidden" name="lat" value={geo.lat} />}
           {geo.lng !== undefined && <input type="hidden" name="lng" value={geo.lng} />}
@@ -87,9 +83,9 @@ export function CheckInButtons({ doctorId, open }: { doctorId: string; open: { a
             <button type="button" onClick={() => setReporting(false)} className="btn-ghost">
               Άκυρο
             </button>
-            <button className="btn-danger">{el.visitReport.save}</button>
+            <MutationSubmit className="btn-danger">{el.visitReport.save}</MutationSubmit>
           </div>
-        </ActionForm>
+        </MutationForm>
       </Modal>
     </div>
   );

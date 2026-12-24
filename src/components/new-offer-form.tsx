@@ -1,8 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { ActionForm, type ActionResult } from "./action-form";
+import { useDoctorQuery } from "@/hooks/queries/customers";
+import { projectQueryOptions } from "@/hooks/queries/projects";
+import { doctorFullName } from "@/lib/format";
+import { pickCol } from "@/lib/s1-pick";
+import { MutationForm, MutationSubmit } from "./mutation-form";
+import { useProjectOfferMutation } from "@/hooks/mutations/projects";
+import { offerBodyFromFormData } from "@/lib/api/form-data";
 import { OfferLinesEditor, type OfferLinesStatus } from "./offer-lines-editor";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Icon } from "./icons";
@@ -19,27 +26,24 @@ const BACK = "back";
  * any in-app link (sidebar…), and the browser's own reload / close / back (beforeunload).
  */
 export function NewOfferForm({
-  action,
   doctorId,
   projectId,
   backHref,
-  doctorName,
-  projectTitle,
-  projectCode,
   fromTask,
 }: {
-  action: (fd: FormData) => Promise<ActionResult>;
   doctorId: string;
   projectId: string;
   backHref: string;
-  doctorName: string;
-  /** absent = an offer without a project */
-  projectTitle?: string;
-  projectCode?: string;
   /** «Προσφορά» as next action: the item (Εκκρεμότητα / call / …) closed once this offer is saved */
   fromTask?: { id: string; kind: string };
 }) {
   const router = useRouter();
+  const { data: doctor } = useDoctorQuery(doctorId);
+  const { data: project } = useQuery({
+    ...projectQueryOptions(projectId, true),
+    enabled: !!projectId,
+  });
+  const offerMutation = useProjectOfferMutation(doctorId, projectId);
   const [status, setStatus] = useState<OfferLinesStatus>({ busy: false, dirty: false, count: 0, calc: null, calcError: null });
   const [comments, setComments] = useState("");
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
@@ -83,15 +87,27 @@ export function NewOfferForm({
     return () => document.removeEventListener("click", onClick, true);
   }, [dirty]);
 
+  if (!doctor) return null;
+  const doctorName = doctorFullName(doctor);
+  const prjcHeader = (project as { data?: Record<string, Record<string, unknown>[]> } | undefined)?.data?.PRJC?.[0];
+  const projectTitle = prjcHeader ? (pickCol(prjcHeader, "name", "NAME") ?? "") : (project as { title?: string } | undefined)?.title;
+  const projectCode = prjcHeader ? (pickCol(prjcHeader, "code", "CODE") ?? "") : (project as { code?: string } | undefined)?.code;
+
   return (
     <>
-      <ActionForm
-        action={async (fd) => {
-          saving.current = true;
-          const res = await action(fd);
-          saving.current = false; // only reached when the save was refused (success redirects)
-          return res;
+      <MutationForm
+        mutation={{
+          ...offerMutation,
+          mutateAsync: async (body) => {
+            saving.current = true;
+            try {
+              return await offerMutation.mutateAsync(body);
+            } finally {
+              saving.current = false;
+            }
+          },
         }}
+        buildBody={offerBodyFromFormData}
         className="flex flex-col gap-4"
       >
         <input type="hidden" name="doctorId" value={doctorId} />
@@ -110,9 +126,14 @@ export function NewOfferForm({
               <button type="button" onClick={leave} className="btn-ghost">
                 {el.app.cancel}
               </button>
-              <button className="btn-primary min-w-40" disabled={busy || count === 0} title={busy ? el.projects.waitCalc : undefined}>
+              <MutationSubmit
+                className="btn-primary min-w-40"
+                disabled={busy || count === 0}
+                pendingLabel={el.projects.calculating}
+                title={busy ? el.projects.waitCalc : undefined}
+              >
                 {busy ? el.projects.calculating : el.app.save}
-              </button>
+              </MutationSubmit>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -167,7 +188,7 @@ export function NewOfferForm({
                     Υπολογισμός στο SoftOne…
                   </span>
                 ) : calcError ? (
-                  <span className="text-red-700">SoftOne: {calcError}</span>
+                  <span className="text-red-700/90">Σφάλμα υπολογισμού</span>
                 ) : calc ? (
                   <span className="inline-flex items-center gap-1 text-emerald-700">
                     <Icon.check size={12} /> Τιμές και σύνολα από το SoftOne
@@ -185,7 +206,7 @@ export function NewOfferForm({
             </dl>
           </div>
         </div>
-      </ActionForm>
+      </MutationForm>
 
       <ConfirmDialog
         open={leaveTo !== null}

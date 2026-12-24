@@ -9,7 +9,7 @@ import { Icon } from "@/components/icons";
 import { Select, type SelectOption } from "@/components/select";
 import { fmtEur } from "@/lib/format";
 import type { Equipment, MachineCatalog, MachineListKind, MachineRef } from "@/server/domain/types";
-import { createMachineRefAction } from "@/app/(app)/customers/actions";
+import { useCreateMachineRefMutation } from "@/hooks/mutations/customers";
 
 export type EquipmentRow = Omit<Equipment, "id" | "doctorId">;
 
@@ -39,15 +39,18 @@ export type CreateRef = (kind: MachineListKind, name: string, markId?: string) =
 const LIST: Record<MachineListKind, keyof MachineCatalog> = { category: "categories", mark: "marks", model: "models" };
 
 export function EquipmentEditor({ initial, catalog: initialCatalog }: { initial: EquipmentRow[]; catalog: MachineCatalog }) {
+  const createMachineRef = useCreateMachineRefMutation();
   // own copy of the lists: an entry created in one card shows in every card at once
   const [catalog, setCatalog] = useState(initialCatalog);
   const [rows, setRows] = useState<EquipmentRow[]>(() => (initial.length ? initial : [blank()]).map((r) => resolveIds(r, initialCatalog)));
   const createRef: CreateRef = async (kind, name, markId) => {
-    const res = await createMachineRefAction(kind, name, markId);
-    if ("error" in res) return res;
+    const res = await createMachineRef.mutateAsync({ kind, name, markId });
+    if (!res.ok) return { error: res.error };
+    const payload = res.data as { ref: MachineRef };
+    const ref = payload.ref;
     const key = LIST[kind];
-    setCatalog((c) => (c[key].some((x) => x.id === res.ref.id) ? c : { ...c, [key]: [...c[key], res.ref].sort((a, b) => a.name.localeCompare(b.name, "el")) }));
-    return res.ref;
+    setCatalog((c) => (c[key].some((x) => x.id === ref.id) ? c : { ...c, [key]: [...c[key], ref].sort((a, b) => a.name.localeCompare(b.name, "el")) }));
+    return ref;
   };
   const update = (i: number, patch: Partial<EquipmentRow>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const remove = (i: number) => setRows((x) => x.filter((_, j) => j !== i));

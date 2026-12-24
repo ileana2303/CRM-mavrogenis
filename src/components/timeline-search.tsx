@@ -25,8 +25,7 @@ import { Icon } from "./icons";
 import { InputClearButton } from "./input-clear";
 import { Modal } from "./modal";
 import { TimelineSearchDetailModal } from "./timeline-search-detail-modal";
-
-type PageJson = { rows: TimelineSearchHit[]; page: number; pageSize: number; totalCount: number; error?: string };
+import { fetchTimelineSearchPage } from "@/lib/api/timeline-search";
 
 const IMAGE_ICON: Record<string, { bubble: string; icon: (p: { size?: number }) => ReactNode }> = {
   "1": { bubble: "bg-violet-100 text-violet-700", icon: Icon.inbox },
@@ -305,9 +304,8 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
       if (dateFrom) p.set("dateFrom", dateFrom);
       if (dateTo) p.set("dateTo", dateTo);
       p.set("page", String(pageNum));
-      const res = await fetch(`/api/timeline/search?${p}`, { signal, cache: "no-store" });
-      const json = (await res.json()) as PageJson;
-      if (!res.ok || json.error) throw new Error(json.error ?? `HTTP ${res.status}`);
+      const json = await fetchTimelineSearchPage(p, signal);
+      if (json.error) throw new Error(json.error);
       return json;
     },
     [filters.q1, filters.q2, dateFrom, dateTo],

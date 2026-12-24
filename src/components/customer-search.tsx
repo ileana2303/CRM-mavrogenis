@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
+import { useCustomerSearchQuery } from "@/hooks/queries/customers";
+import { TYPED_REQUEST_DEBOUNCE_MS } from "@/lib/constants";
 import { el } from "@/lib/i18n/el";
 import { Icon } from "./icons";
-import { TYPED_REQUEST_DEBOUNCE_MS } from "@/lib/constants";
 import { CUSTOMER_SEARCH_CACHE_KEY } from "@/lib/customer-list-nav";
 import { InputClearButton } from "./input-clear";
 import { OpenCustomerLink } from "./open-customer-link";
@@ -40,9 +41,7 @@ function writeCache(q: string, rows: Row[]) {
 
 export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
   const [q, setQ] = useState(initialQ);
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [debouncedQ, setDebouncedQ] = useState(initialQ.trim());
   const seq = useRef(0);
   // term whose answer is already on screen (from the cache) – no request for it
   const served = useRef<string | null>(null);
@@ -63,7 +62,6 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
     const cached = readCache();
     if (cached && cached.q === term) {
       served.current = term;
-      setRows(cached.rows);
     }
   }, [initialQ]);
 
@@ -75,42 +73,29 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
   }, [q]);
 
   useEffect(() => {
-    const term = q.trim();
-    if (term.length < 2) {
-      setRows(null);
-      setError(null);
-      setBusy(false);
-      return;
-    }
-    if (served.current === term) return; // already answered (restored from the cache)
-    served.current = null;
-    const mine = ++seq.current;
-    const ctrl = new AbortController();
-    const t = setTimeout(async () => {
-      setBusy(true);
-      try {
-        const res = await fetch(`/api/customers/search?q=${encodeURIComponent(term)}`, { signal: ctrl.signal, cache: "no-store" });
-        const json = (await res.json()) as { results?: Row[]; error?: string };
-        if (mine !== seq.current) return; // a newer query is in flight
-        if (!res.ok || json.error) {
-          setError(json.error ?? `HTTP ${res.status}`);
-          setRows([]);
-        } else {
-          setError(null);
-          setRows(json.results ?? []);
-          writeCache(term, json.results ?? []);
-        }
-      } catch (e) {
-        if ((e as Error).name !== "AbortError" && mine === seq.current) setError(String(e));
-      } finally {
-        if (mine === seq.current) setBusy(false);
-      }
-    }, TYPED_REQUEST_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(t);
-      ctrl.abort();
-    };
+    const t = setTimeout(() => setDebouncedQ(q.trim()), TYPED_REQUEST_DEBOUNCE_MS);
+    return () => clearTimeout(t);
   }, [q]);
+
+  const searchEnabled = debouncedQ.length >= 2 && served.current !== debouncedQ;
+  const { data: queryRows, isFetching, error: queryError } = useCustomerSearchQuery(debouncedQ, searchEnabled);
+
+  const rows = useMemo(() => {
+    if (debouncedQ.length < 2) return null;
+    const cached = readCache();
+    if (served.current === debouncedQ && cached?.q === debouncedQ) return cached.rows;
+    return queryRows ?? null;
+  }, [debouncedQ, queryRows]);
+
+  useEffect(() => {
+    if (debouncedQ.length >= 2 && queryRows && served.current !== debouncedQ) {
+      served.current = debouncedQ;
+      writeCache(debouncedQ, queryRows);
+    }
+  }, [debouncedQ, queryRows]);
+
+  const busy = isFetching;
+  const error = queryError ? (queryError instanceof Error ? queryError.message : String(queryError)) : null;
 
   return (
     <div className="flex flex-col gap-4">

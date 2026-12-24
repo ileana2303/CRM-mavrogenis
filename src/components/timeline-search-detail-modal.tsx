@@ -8,6 +8,8 @@ import type { TimelineSearchHit } from "@/server/domain/types";
 import { withBackQuery } from "@/lib/timeline-search-return";
 import { Modal } from "./modal";
 import { Empty } from "./ui";
+import { apiGet } from "@/lib/api/http";
+import { appToast } from "@/lib/toast";
 
 type DetailResult = { row: TimelineSearchHit } | { error: string };
 
@@ -28,6 +30,10 @@ export function TimelineSearchDetailModal({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (error) appToast.error(`${el.timelineSearch.detailError}: ${error}`);
+  }, [error]);
+
+  useEffect(() => {
     if (!open || !hit) {
       setDetail(null);
       setError(null);
@@ -45,11 +51,12 @@ export function TimelineSearchDetailModal({
     setError(null);
     (async () => {
       try {
-        const res = await fetch(`/api/timeline/search?unit=emporiko&findoc=${encodeURIComponent(findoc)}`, { cache: "no-store" });
-        const json = (await res.json()) as DetailResult & { error?: string };
+        const json = await apiGet<DetailResult & { error?: string }>(
+          `/api/timeline/search?unit=emporiko&findoc=${encodeURIComponent(findoc)}`,
+        );
         if (cancelled) return;
-        if (!res.ok || !("row" in json)) {
-          setError(("error" in json ? json.error : undefined) ?? `HTTP ${res.status}`);
+        if (!("row" in json)) {
+          setError(("error" in json ? json.error : undefined) ?? "HTTP error");
         } else {
           setDetail(json.row);
         }
@@ -98,12 +105,7 @@ export function TimelineSearchDetailModal({
             {el.app.loading}
           </p>
         )}
-        {!busy && error && (
-          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-            <p className="font-semibold">{el.timelineSearch.detailError}</p>
-            <p className="mt-0.5 break-words">{error}</p>
-          </div>
-        )}
+        {!busy && error && <Empty>{el.timelineSearch.detailError}</Empty>}
         {!busy && !error && row && (
           <div className="flex flex-col gap-4 text-sm">
             <header className="flex flex-col gap-1 border-b border-[var(--line)] pb-3">

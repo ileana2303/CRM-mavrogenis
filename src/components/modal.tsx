@@ -3,13 +3,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
+import { useDialogEscape } from "@/hooks/use-dialog-escape";
 
 /**
- * The app's modal (native <dialog>: top layer, inert page behind, focus trap, Esc). Used by every picker (Select,
- * product search) and the confirm dialog look. Sits in the upper part of the screen so the iPad keyboard never covers
- * a search's results; the body scrolls, the header stays.
- * Rendered in <body> (portal): inside a <label> (every Field) a tap on an option would bubble to the label, which
- * "clicks" its control – the trigger – and the modal would reopen right after closing.
+ * Modal (`dialog.show()`, not `showModal()`): toasts stay on top; light blur overlay.
+ * Portal to `<body>` so label bubbling does not reopen pickers after close.
  */
 export function Modal({
   open,
@@ -26,16 +24,16 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   width?: string;
-  /** Max height of the dialog panel (default keeps pickers clear of the keyboard). */
   maxHeight?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  useDialogEscape(open, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) d.show();
     if (!open && d.open) d.close();
   }, [open, mounted]);
 
@@ -43,20 +41,14 @@ export function Modal({
   return createPortal(
     <dialog
       ref={ref}
-      // backdrop tap (the dialog element itself, outside the panel) closes
       onClick={(e) => e.target === ref.current && onClose()}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
       aria-label={title}
-      className="filter-dialog mx-auto mb-auto mt-[5dvh] rounded-3xl bg-transparent p-0 backdrop:bg-slate-900/30 backdrop:backdrop-blur-sm"
-      style={{ width: `min(94vw, ${width})`, maxHeight }}
+      className="filter-dialog app-dialog"
     >
       {open && (
         <div
           className="flex flex-col rounded-3xl border border-white/80 bg-white shadow-[0_30px_60px_-20px_rgba(16,36,70,0.45)]"
-          style={{ maxHeight }}
+          style={{ width: `min(94vw, ${width})`, maxHeight }}
         >
           <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
             <h2 className="text-lg font-bold text-brand-800 truncate">{title}</h2>

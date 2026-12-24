@@ -1,18 +1,16 @@
 import { notFound } from "next/navigation";
 import { el } from "@/lib/i18n/el";
-import { doctorFullName, getDoctor } from "@/server/services/customer-service";
+import { getDoctor } from "@/server/services/customer-service";
 import { projectLookups } from "@/server/services/project-service";
-import { createS1ProjectAction } from "../actions";
 import { ProjectForm } from "../project-form";
 import { SOON } from "@/lib/features";
 import { ComingSoon } from "@/components/coming-soon";
+import { QueryHydration } from "@/components/query-hydration";
+import { doctorQueryOptions } from "@/lib/query/options/customers";
+import { projectLookupsQueryOptions } from "@/lib/query/options/projects";
 
 export const metadata = { title: el.projects.newTitle };
 
-/**
- * «Νέο Project» → PRJC in SoftOne (NAME, TRDR, PRJCATEGORY, PRJSTATE, CCCMTRMARKS, REMARKS, SALESMAN = logged-in PRSN).
- * Offer lines / «Αίτημα Προσφοράς» come with the offer step (SALDOC 7015), not here.
- */
 export default async function NewProjectPage({
   params,
   searchParams,
@@ -29,14 +27,15 @@ export default async function NewProjectPage({
   if (!doctor) notFound();
 
   return (
-    <ProjectForm
-      doctorId={id}
-      doctorName={doctorFullName(doctor)}
-      lookups={lookups}
-      action={createS1ProjectAction}
-      title={el.projects.newTitle}
-      cancelHref={cancelHref}
-      thenOffer={thenOffer}
-    />
+    <QueryHydration
+      prefetch={async (qc) => {
+        await Promise.all([
+          qc.prefetchQuery(doctorQueryOptions(id, () => Promise.resolve(doctor))),
+          qc.prefetchQuery(projectLookupsQueryOptions(() => Promise.resolve(lookups))),
+        ]);
+      }}
+    >
+      <ProjectForm doctorId={id} title={el.projects.newTitle} cancelHref={cancelHref} thenOffer={thenOffer} />
+    </QueryHydration>
   );
 }

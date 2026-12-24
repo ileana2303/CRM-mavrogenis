@@ -386,6 +386,12 @@ export const el = {
     newCompany: "Νέα εταιρεία",
     requiredError: "Συμπληρώστε τίτλο, τύπο και στάδιο.",
     created: "Το project δημιουργήθηκε.",
+    deleted: "Το project διαγράφηκε οριστικά.",
+    delete: "Διαγραφή",
+    deleteTitle: "Διαγραφή project",
+    deleteWarn:
+      "Είστε σίγουροι ότι θέλετε να διαγράψετε το project οριστικά; Αν υπάρχουν καταχωρημένα παραστατικά, η διαγραφή δεν μπορεί να γίνει.",
+    deleteConfirm: "Διαγραφή",
     inactive: "Ανενεργό",
     offerValue: "Αξία προσφοράς",
     lastOffer: "Τελευταία προσφορά",
@@ -449,7 +455,8 @@ export const el = {
     no: "Α/Α",
     date: "Ημερομηνία Προσφοράς",
     offerTitle: "Τίτλος Προσφοράς",
-    value: "Αξία",
+    projectName: "Project",
+    value: "Αξία (+ΦΠΑ)",
     closed: "Κλείσιμο",
     view: "Προβολή",
     empty: "Δεν υπάρχουν προσφορές.",
@@ -531,9 +538,11 @@ export const el = {
     editProjectsLoading: "Φόρτωση projects…",
     delete: "Διαγραφή",
     deleteTitle: "Διαγραφή ενέργειας",
-    deleteWarn: "Η ενέργεια διαγράφεται οριστικά από το SoftOne και δεν μπορεί να επανέλθει.",
-    deleteConfirm: "Οριστική διαγραφή",
-    deleteLinkedWarn: "Είναι μέρος ενός ιστορικού με άλλες ενέργειες· αυτές μένουν, αλλά χάνουν τη σύνδεση μαζί της.",
+    deleteWarn:
+      "Η ενέργεια διαγράφεται οριστικά από το SoftOne και δεν μπορεί να επανέλθει.",
+    deleteConfirm: "Διαγραφή",
+    deleteLinkedWarn:
+      "Είναι μέρος ενός ιστορικού με άλλες ενέργειες· αυτές μένουν, αλλά χάνουν τη σύνδεση μαζί της.",
   },
   owner: {
     label: "Υπεύθυνος",

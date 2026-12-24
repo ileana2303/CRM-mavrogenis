@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { fmtEur } from "@/lib/format";
 import type { OfferLine } from "@/server/domain/types";
-import { offerPrice, sum } from "@/server/services/pricing";
+import { offerPrice, sum } from "@/lib/pricing";
 
 /** Support pricing table: fields are named discount_<lineNo> / special_<lineNo> for the server action. */
 export function PriceEditor({ lines, readOnly }: { lines: OfferLine[]; readOnly: boolean }) {

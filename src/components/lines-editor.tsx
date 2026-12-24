@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { fmtEur } from "@/lib/format";
 import type { Product } from "@/server/domain/types";
-import { offerPrice, sum } from "@/server/services/pricing";
+import { offerPrice, sum } from "@/lib/pricing";
 
 export interface LineDraft {
   productCode: string;

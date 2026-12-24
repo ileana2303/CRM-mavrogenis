@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { Icon } from "./icons";
 import { AssistantButtonIcon, assistantTriggerClassName, CustomerAssistantButton } from "./customer-assistant-button";
-import { TimelineButton, type TimelineResult } from "./timeline-button";
+import { TimelineButton } from "./timeline-button";
 
 const menuItem =
   "w-full flex items-center gap-3 min-h-11 px-3 rounded-xl text-left font-medium text-brand-800 hover:bg-slate-100";
@@ -14,12 +14,10 @@ export function CustomerHubActions({
   doctorId,
   doctorName,
   editHref,
-  loadTimeline,
 }: {
   doctorId: string;
   doctorName: string;
   editHref: string;
-  loadTimeline: (id: string) => Promise<TimelineResult>;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -52,7 +50,7 @@ export function CustomerHubActions({
                 {el.assistant.button}
               </button>
             )}
-            <TimelineButton id={doctorId} load={loadTimeline} title={timelineTitle} className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap">
+            <TimelineButton id={doctorId} apiPath={(cid) => `/api/customers/${cid}/timeline`} title={timelineTitle} className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap">
               <Icon.history size={18} />
               {el.timeline.title}
             </TimelineButton>
@@ -94,7 +92,7 @@ export function CustomerHubActions({
                 )}
                 <TimelineButton
                   id={doctorId}
-                  load={loadTimeline}
+                  apiPath={(cid) => `/api/customers/${cid}/timeline`}
                   title={timelineTitle}
                   className={menuItem}
                   onOpen={closeMenu}

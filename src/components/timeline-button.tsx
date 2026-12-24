@@ -1,8 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { appToast } from "@/lib/toast";
 import { el } from "@/lib/i18n/el";
+import { apiGet, ApiError } from "@/lib/api/http";
+import { timelineEntriesFromApiPayload, type TimelineApiKind } from "@/lib/timeline-api-parse";
 import type { TimelineEntry } from "@/server/domain/types";
 import { Modal } from "./modal";
 import { Empty } from "./ui";
@@ -21,6 +24,8 @@ export type TimelineResult = { entries: TimelineEntry[] } | { error: string };
 export function TimelineButton({
   id,
   load,
+  apiPath,
+  timelineKind = "customer",
   title,
   currentId,
   className,
@@ -29,7 +34,11 @@ export function TimelineButton({
   children,
 }: {
   id: string;
-  load: (id: string) => Promise<TimelineResult>;
+  load?: (id: string) => Promise<TimelineResult>;
+  /** When set, timeline is loaded from this GET path (React Query–friendly JSON API). */
+  apiPath?: (id: string) => string;
+  /** Raw SoftOne envelope vs legacy `{ entries }` — see timeline-api-parse. */
+  timelineKind?: TimelineApiKind;
   title: string;
   currentId?: string;
   className: string;
@@ -43,13 +52,29 @@ export function TimelineButton({
   const [result, setResult] = useState<TimelineResult | null>(null);
   const [pending, start] = useTransition();
 
-  const reload = () => start(async () => setResult(await load(id)));
+  const fetchTimeline = async (): Promise<TimelineResult> => {
+    if (load) return load(id);
+    if (apiPath) {
+      try {
+        const data = await apiGet(apiPath(id));
+        return { entries: timelineEntriesFromApiPayload(data, timelineKind) };
+      } catch (e) {
+        return { error: e instanceof ApiError ? e.message : String(e) };
+      }
+    }
+    return { error: "No timeline loader" };
+  };
+  const reload = () => start(async () => setResult(await fetchTimeline()));
   const show = () => {
     onOpen?.();
     setOpen(true);
     setResult(null);
     reload();
   };
+
+  useEffect(() => {
+    if (result && "error" in result) appToast.error(`${el.timeline.error}: ${result.error}`);
+  }, [result]);
 
   return (
     <>
@@ -66,14 +91,8 @@ export function TimelineButton({
           {pending || !result ? (
             <TimelineSkeleton />
           ) : "error" in result ? (
-            <div
-              role="alert"
-              className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
-            >
-              <p className="font-semibold">{el.timeline.error}</p>
-              <p className="mt-0.5 break-words">{result.error}</p>
-            </div>
-          ) : result.entries.length === 0 ? (
+            <Empty>{el.timeline.error}</Empty>
+          ) : (result.entries?.length ?? 0) === 0 ? (
             <Empty>{el.timeline.empty}</Empty>
           ) : (
             <Timeline

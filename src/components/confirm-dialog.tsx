@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useDialogEscape } from "@/hooks/use-dialog-escape";
 
-/**
- * Modal yes/no (native <dialog>: Esc, focus trap, backdrop), styled and animated like the filter dialog.
- * Controlled: `open` shows it; Esc / backdrop / the cancel button call `onCancel`.
- */
+/** Modal yes/no — `show()` + `.app-dialog` so toasts remain visible. */
 export function ConfirmDialog({
   open,
   title,
@@ -26,10 +24,11 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useDialogEscape(open, onCancel);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) d.show();
     if (!open && d.open) d.close();
   }, [open]);
 
@@ -37,14 +36,10 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       onClick={(e) => e.target === ref.current && onCancel()}
-      onCancel={(e) => {
-        e.preventDefault();
-        onCancel();
-      }}
       aria-labelledby="confirm-title"
-      className="filter-dialog m-auto w-[min(92vw,28rem)] rounded-3xl p-0 bg-transparent backdrop:bg-slate-900/30 backdrop:backdrop-blur-sm"
+      className="filter-dialog app-dialog"
     >
-      <div className="rounded-3xl p-5 md:p-6 flex flex-col gap-4 bg-white border border-white/80 shadow-[0_30px_60px_-20px_rgba(16,36,70,0.45)]">
+      <div className="w-[min(92vw,28rem)] rounded-3xl p-5 md:p-6 flex flex-col gap-4 bg-white border border-white/80 shadow-[0_30px_60px_-20px_rgba(16,36,70,0.45)]">
         <h2 id="confirm-title" className="text-lg font-bold text-brand-800">
           {title}
         </h2>

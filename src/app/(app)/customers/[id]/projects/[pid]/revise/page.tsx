@@ -5,7 +5,8 @@ import { ReviseEditor } from "@/components/revise-editor";
 import { el } from "@/lib/i18n/el";
 import { doctorFullName, getDoctor } from "@/server/services/customer-service";
 import { getProjectBundle } from "@/server/services/project-service";
-import { reviseAction } from "../../actions";
+import { ReviseClient } from "./revise-client";
+import { ReviseSubmitButton } from "@/components/mutation-submit-buttons";
 import { SOON } from "@/lib/features";
 import { ComingSoon } from "@/components/coming-soon";
 
@@ -34,8 +35,7 @@ export default async function RevisePage({ params, searchParams }: { params: Pro
   }
 
   return (
-    <form action={reviseAction} className="flex flex-col gap-4">
-      <input type="hidden" name="projectId" value={pid} />
+    <ReviseClient doctorId={id} projectId={pid} className="flex flex-col gap-4">
       <BackLink href={back} />
       <PageTitle>{el.revise.title}</PageTitle>
       <p className="text-sm text-[var(--muted)] -mt-2">
@@ -56,12 +56,11 @@ export default async function RevisePage({ params, searchParams }: { params: Pro
         <Field label={el.revise.reason} required>
           <textarea name="reason" className="input" rows={3} placeholder={el.revise.reasonPlaceholder} required />
         </Field>
-        {error === "reason" && <Notice tone="red">{el.revise.reasonRequired}</Notice>}
       </div>
 
       <div className="flex justify-end">
-        <button className="btn-primary">{el.projects.requestOffer}</button>
+        <ReviseSubmitButton />
       </div>
-    </form>
+    </ReviseClient>
   );
 }

@@ -5,7 +5,7 @@ import { Select } from "./select";
 import { Icon } from "./icons";
 import { el } from "@/lib/i18n/el";
 import type { ProjectMark } from "@/server/domain/types";
-import { createProjectCompanyAction } from "@/app/(app)/customers/[id]/projects/actions";
+import { useCreateProjectCompanyMutation } from "@/hooks/mutations/projects";
 
 /**
  * «Προσφερόμενες εταιρείες» of a project (PRJC.CCCMTRMARKS = MTRCOMPANY ids): the picked companies as removable chips,
@@ -13,7 +13,7 @@ import { createProjectCompanyAction } from "@/app/(app)/customers/[id]/projects/
  * Posts one `markId` per company. Same pattern as HospitalPicker.
  */
 export function MarkPicker({ options: initial, defaultValue = [] }: { options: ProjectMark[]; defaultValue?: ProjectMark[] }) {
-  // own copy: a company created here joins the list
+  const createCompany = useCreateProjectCompanyMutation();
   const [options, setOptions] = useState(initial);
   const [picked, setPicked] = useState<ProjectMark[]>(defaultValue);
   const taken = new Set(picked.map((m) => m.id));
@@ -22,9 +22,9 @@ export function MarkPicker({ options: initial, defaultValue = [] }: { options: P
     if (m && !taken.has(id)) setPicked((p) => [...p, m]);
   };
   const create = async (name: string) => {
-    const res = await createProjectCompanyAction(name);
-    if ("error" in res) return res;
-    const m = res.ref;
+    const res = await createCompany.mutateAsync({ name });
+    if (!res.ok) return { error: res.error };
+    const m = (res.data as { ref: ProjectMark }).ref;
     setOptions((o) =>
       o.some((x) => x.id === m.id)
         ? o

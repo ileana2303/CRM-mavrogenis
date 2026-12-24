@@ -8,7 +8,9 @@ import { TYPED_REQUEST_DEBOUNCE_MS } from "@/lib/constants";
 import { cleanNumberInput, formatGr, parseGr } from "@/lib/gr-number";
 import { InputClearButton } from "./input-clear";
 import type { OfferCalc, ProductHit } from "@/server/domain/types";
-import { calculateProjectOfferAction, searchProductsAction } from "@/app/(app)/customers/[id]/projects/actions";
+import { apiGet, apiPost } from "@/lib/api/http";
+import { offerApiPath } from "@/hooks/mutations/projects";
+import { appToast } from "@/lib/toast";
 
 /**
  * `price`: `manual` = typed (sent as PRICE), else SoftOne's. `by`: what drives the line – discount % (DISC1PRC),
@@ -104,6 +106,10 @@ export function OfferLinesEditor({
     onStatus?.({ busy, dirty: payload.length > 0, count: payload.length, calc: payload.length ? calc : null, calcError });
   }, [busy, payload.length, calc, calcError, onStatus]);
 
+  useEffect(() => {
+    if (calcError) appToast.error(`SoftOne: ${calcError}`);
+  }, [calcError]);
+
   // ask SoftOne after a short pause; only the latest answer counts
   useEffect(() => {
     if (payload.length === 0) {
@@ -115,21 +121,29 @@ export function OfferLinesEditor({
     const mine = ++seq.current;
     const t = setTimeout(() => {
       startCalc(async () => {
-        const r = await calculateProjectOfferAction({ doctorId, projectId, lines: payload });
-        if (mine !== seq.current) return;
-        setAnswered(signature);
-        if ("error" in r) {
-          setCalcError(r.error);
-          return;
-        }
-        setCalcError(null);
-        setCalc(r);
-        // show SoftOne's answer in the fields the salesperson did not type: price, and two of %, € and value
-        setLines((ls) => {
-          let i = 0;
-          return ls.map((l) => {
-            if (!l.product) return l;
-            const c = r.lines[i++];
+        try {
+          const r = await apiPost<import("@/lib/api/http").ApiResponse<import("@/server/domain/types").OfferCalc>>(offerApiPath(projectId), {
+            calculate: true,
+            doctorId,
+            projectId,
+            lines: payload,
+          });
+          if (mine !== seq.current) return;
+          setAnswered(signature);
+          if (!r.ok) {
+            setCalcError(r.error ?? "calculate failed");
+            return;
+          }
+          const calcResult = r.data ?? null;
+          setCalcError(null);
+          setCalc(calcResult);
+          if (!calcResult) return;
+          // show SoftOne's answer in the fields the salesperson did not type: price, and two of %, € and value
+          setLines((ls) => {
+            let i = 0;
+            return ls.map((l) => {
+              if (!l.product) return l;
+              const c = calcResult.lines[i++];
             if (!c) return l;
             return {
               ...l,
@@ -139,7 +153,12 @@ export function OfferLinesEditor({
               ...(l.by === "value" ? {} : { value: formatGr(c.lineValue, DECIMALS.value) }),
             };
           });
-        });
+          });
+        } catch (e) {
+          if (mine !== seq.current) return;
+          setAnswered(signature);
+          setCalcError(e instanceof Error ? e.message : String(e));
+        }
       });
     }, TYPED_REQUEST_DEBOUNCE_MS);
     return () => clearTimeout(t);
@@ -337,15 +356,23 @@ function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; 
     const mine = ++seq.current;
     const t = setTimeout(() => {
       start(async () => {
-        const r = await searchProductsAction(q);
-        if (mine === seq.current) {
-          setRes(r);
-          setActive(0);
+        try {
+          const r = await apiGet<{ total: number; items: ProductHit[] }>(`/api/products/search?q=${encodeURIComponent(q)}`);
+          if (mine === seq.current) {
+            setRes(r);
+            setActive(0);
+          }
+        } catch (e) {
+          if (mine === seq.current) setRes({ error: e instanceof Error ? e.message : String(e) });
         }
       });
     }, TYPED_REQUEST_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [q]);
+
+  useEffect(() => {
+    if (res && "error" in res) appToast.error(res.error);
+  }, [res]);
 
   useEffect(() => {
     if (!open) return;
@@ -424,7 +451,6 @@ function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; 
         <div ref={list} role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-[var(--line)] py-1">
           {q.trim().length < 2 && <div className="px-5 py-4 text-sm text-[var(--muted)]">Γράψτε κωδικό ή μέρος της περιγραφής.</div>}
           {q.trim().length >= 2 && pending && !res && <div className="px-5 py-4 text-sm text-[var(--muted)]">Αναζήτηση…</div>}
-          {res && "error" in res && <div className="px-5 py-4 text-sm text-red-700">{res.error}</div>}
           {res && "items" in res && res.items.length === 0 && <div className="px-5 py-4 text-sm text-[var(--muted)]">Δεν βρέθηκε είδος.</div>}
           {items.map((p, i) => (
             <button

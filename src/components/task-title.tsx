@@ -1,7 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { el } from "@/lib/i18n/el";
 import type { Task } from "@/server/domain/types";
-import { taskTimelineAction } from "@/app/(app)/customers/actions";
 import { Icon } from "./icons";
 import { KindIcon } from "./kind-icon";
 import { TimelineButton } from "./timeline-button";
@@ -14,6 +15,7 @@ export function TaskTitle({ task, meId, children }: { task: Task; meId?: string;
   const kind = task.kind ?? "TASK";
   const text = task.title || el.timeline.kinds[kind];
   const someoneElse = meId && task.userId && task.userId !== meId ? task.ownerName ?? `#${task.userId}` : null;
+  const doctorId = task.doctorId ?? "";
   return (
     <div className="flex items-start gap-3">
       <KindIcon kind={kind} />
@@ -21,7 +23,8 @@ export function TaskTitle({ task, meId, children }: { task: Task; meId?: string;
         <TimelineButton
           id={task.id}
           currentId={task.id}
-          load={taskTimelineAction.bind(null, task.doctorId)}
+          apiPath={(tid) => `/api/tasks/${tid}/timeline?doctorId=${encodeURIComponent(doctorId)}`}
+          timelineKind="action"
           title={el.pending.historyTitle}
           label={el.pending.history}
           className="group inline-flex min-h-9 items-start gap-1.5 rounded-lg text-left font-medium text-slate-900 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"

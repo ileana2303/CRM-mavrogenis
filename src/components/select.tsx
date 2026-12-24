@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { Icon } from "./icons";
 import { Modal } from "./modal";
 import { el } from "@/lib/i18n/el";
+import { appToast } from "@/lib/toast";
 import { InputClearButton } from "./input-clear";
 
 export interface SelectOption {
@@ -59,7 +60,6 @@ export function Select({ options, name, defaultValue, value, onChange, placehold
   const search = useRef<HTMLInputElement>(null);
   const id = useId();
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
   // creating needs a name, and the name is typed in the search box
   const withSearch = !!create || (searchable ?? options.length > 7);
@@ -75,7 +75,6 @@ export function Select({ options, name, defaultValue, value, onChange, placehold
     const fieldLabel = trigger.current?.closest("label")?.querySelector(".label")?.textContent?.replace(/\s*\*\s*$/, "").trim();
     setHeading(title ?? fieldLabel ?? ariaLabel ?? placeholder ?? el.app.select);
     setQuery("");
-    setCreateError(null);
     setActive(Math.max(0, options.findIndex((o) => o.value === selected)));
     setOpen(true);
   };
@@ -95,15 +94,17 @@ export function Select({ options, name, defaultValue, value, onChange, placehold
   const runCreate = async () => {
     if (!create || creating) return;
     if (!typed) {
-      setCreateError(el.equipment.newTypeFirst);
+      appToast.warning(el.equipment.newTypeFirst);
       search.current?.focus();
       return;
     }
     setCreating(true);
-    setCreateError(null);
     const res = await create.onCreate(typed);
     setCreating(false);
-    if (res && "error" in res) return setCreateError(res.error);
+    if (res && "error" in res) {
+      appToast.error(res.error);
+      return;
+    }
     close();
   };
 
@@ -233,11 +234,6 @@ export function Select({ options, name, defaultValue, value, onChange, placehold
                 {creating ? el.equipment.newSaving : typed ? `${create.label} «${typed}»` : `${create.label}…`}
               </span>
             </button>
-            {createError && (
-              <p role="alert" className="px-2 pb-1 text-sm text-red-700">
-                {createError}
-              </p>
-            )}
           </div>
         )}
       </Modal>

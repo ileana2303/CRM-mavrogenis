@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { fmtEur, fmtNum } from "@/lib/format";
 import type { TimelineSearchHit, TimelineSearchLineItem } from "@/server/domain/types";
+import { appToast } from "@/lib/toast";
 
 type DetailResult = { row: TimelineSearchHit } | { error: string };
 
@@ -28,6 +29,10 @@ export function TimelineOfferItems({ findoc, open }: { findoc: string; open: boo
   const [items, setItems] = useState<TimelineSearchLineItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (error) appToast.error(`${el.timeline.itemsLoadError}: ${error}`);
+  }, [error]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,12 +76,7 @@ export function TimelineOfferItems({ findoc, open }: { findoc: string; open: boo
   }
 
   if (error) {
-    return (
-      <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
-        <span className="font-semibold">{el.timeline.itemsLoadError}</span>
-        <span className="mt-0.5 block break-words">{error}</span>
-      </p>
-    );
+    return <p className="mt-2 text-xs text-[var(--muted)]">{el.timeline.itemsLoadError}</p>;
   }
 
   if (!items?.length) {

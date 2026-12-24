@@ -6,13 +6,11 @@ info:
     The iPad app talks only to our Next.js server. That server calls SoftOne and Gemini
     (see [softone.openapi.yaml](softone.openapi.yaml)). Overview: [docs/BACKEND-CALLS.md](../BACKEND-CALLS.md).
 
-    **Two kinds of call**
+    **HTTP routes** (`/api/…`, tag *HTTP routes*): JSON REST used by the React Query client (`src/hooks/queries`,
+    `src/hooks/mutations`) and callable with curl when you have a session cookie. Mutations return
+    `{ "ok": true, "redirect": "…" }` or `{ "ok": false, "error": "…" }` with HTTP 422.
 
-    * **HTTP routes** (`/api/…`, tag *HTTP routes*): plain JSON endpoints, callable with curl when you have a session cookie.
-    * **Server actions** (tag per area, paths under `/_actions/…`): Next.js Server Actions behind forms and buttons.
-      Next.js posts them to the page URL with an internal action id. **The `/_actions/…` path is only a label**: it
-      cannot be called with curl. The request body lists the form fields (`FormData`) or, for actions called from
-      code, the function arguments as JSON. Code location: `x-file`.
+    Legacy **server action** labels under `/_actions/…` in this file are deprecated; prefer the matching `/api/…` route.
 
     **Auth.** Every call needs the `de_session` cookie (signed JWT set by `loginAction`, carrying the SoftOne `clientID`
     and PRSN). Without it, routes answer `401`, and pages and actions redirect to `/login`. When SoftOne says the session expired,

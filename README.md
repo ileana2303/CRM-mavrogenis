@@ -42,7 +42,7 @@ src/
       kpis                   KPIs / Απόδοση Πωλήσεων
       manager/check-ins      MANAGER only: Άφιξη/Αναχώρηση log + team KPIs
       support/requests       SUPPORT (+MANAGER): price offer requests and return them
-  components/                UI primitives, ActionForm (SoftOne refusals as an alert), Modal (every picker),
+  components/                UI primitives, MutationForm (SoftOne refusals as an alert), Modal (every picker),
                              Select, offer lines editor, signature pad, dictation textarea, confirm dialog
   lib/i18n/el.ts             every user-visible string
   lib/athens.ts              SoftOne dates are Europe/Athens wall-clock time (servers run in UTC)

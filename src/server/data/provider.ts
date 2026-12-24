@@ -3,6 +3,11 @@
  * The UI never calls a provider directly; services (src/server/services) do.
  * Implemented by softone/ (SoftOne web services, see docs/SOFTONE-SPEC.md) – the only data source.
  */
+import type { S1Envelope } from "./softone/client";
+
+export type S1RawRow = Record<string, unknown>;
+export type S1RawList = S1Envelope<S1RawRow[]>;
+export type S1RawPayload = S1Envelope<unknown>;
 import type {
   CheckIn,
   DailyReport,
@@ -83,8 +88,17 @@ export interface UsersRepo {
   list(): Promise<User[]>;
 }
 
+/** SoftOne JS payload that may include arrays besides `data` (e.g. getPendings `projects`). */
+export type S1RawJsResponse = Record<string, unknown> & { success?: boolean; data?: unknown };
+
 export interface DoctorsRepo {
   search(q: DoctorSearch): Promise<Doctor[]>;
+  /** api.crm.customers/getData – full envelope, row unmapped */
+  getData(doctorId: string): Promise<S1RawList>;
+  /** api.crm.customers/list – full envelope */
+  searchEnvelope(q: DoctorSearch): Promise<S1RawList>;
+  /** api.crm.customers/getTimeline – full envelope */
+  timelineEnvelope(doctorId: string): Promise<S1RawList>;
   findById(id: string): Promise<Doctor | null>;
   findByIds(ids: string[]): Promise<Doctor[]>;
   create(d: NewEntity<Doctor>): Promise<Doctor>;
@@ -110,11 +124,15 @@ export interface VisitsRepo {
 export interface ProjectsRepo {
   listByDoctor(doctorId: string): Promise<Project[]>;
   /** api.crm.customers/projects {trdr, sort?} – the doctor's PRJC rows, in SoftOne's order */
-  summariesByDoctor(doctorId: string, sort?: ProjectSort): Promise<ProjectSummary[]>;
+  summariesByDoctor(doctorId: string, sort?: ProjectSort): Promise<S1RawList>;
+  /** getData PRJC form _CRM_ – full payload unmapped */
+  detailEnvelope(id: string): Promise<S1RawPayload>;
   /** api.crm.projects/getTimeline {prjc}: actions and offers on the project, newest first */
   timeline(projectId: string): Promise<TimelineEntry[]>;
+  timelineEnvelope(projectId: string): Promise<S1RawList>;
   /** api.crm.projects/search — unified CRM + sales timeline (CRM_TIMELINE) */
   search(params: TimelineSearchQuery): Promise<TimelineSearchPage>;
+  searchEnvelope(params: TimelineSearchQuery): Promise<S1RawList>;
   /** setData PRJC (form _CRM_) → the new PRJC id */
   createForDoctor(p: NewS1Project, salesmanId?: string): Promise<{ id: string }>;
   /** getData PRJC form _CRM_ key = prjc; null when SoftOne has no such project */
@@ -123,6 +141,8 @@ export interface ProjectsRepo {
   setState(id: string, stateId: string): Promise<void>;
   /** «Επεξεργασία»: setData PRJC key, form _CRM_, with the header fields that differ from `current` (none → no call) */
   edit(id: string, edit: ProjectEdit, current: ProjectDetail): Promise<void>;
+  /** «Διαγραφή»: delData PRJC key, form _CRM_ – permanent */
+  remove(id: string): Promise<void>;
   listByUser(userId: string): Promise<Project[]>;
   listAll(): Promise<Project[]>;
   findById(id: string): Promise<Project | null>;
@@ -138,12 +158,12 @@ export interface ProjectsRepo {
 }
 
 export interface OffersRepo {
-  /** api.crm.offers/list {trdr, sort?}: with a sort, SoftOne's order; without, newest first */
-  listByDoctor(doctorId: string, sort?: OfferSort): Promise<Offer[]>;
-  listByProject(projectId: string): Promise<Offer[]>;
-  listByRequester(userId: string): Promise<Offer[]>;
-  listAll(): Promise<Offer[]>;
-  findById(id: string): Promise<Offer | null>;
+  /** api.crm.offers/list {trdr, sort?}: full SoftOne envelope, rows unmapped */
+  listByDoctor(doctorId: string, sort?: OfferSort): Promise<S1RawList>;
+  listByProject(projectId: string): Promise<S1RawList>;
+  listByRequester(userId: string): Promise<S1RawList>;
+  listAll(): Promise<S1RawList>;
+  findById(id: string): Promise<S1RawList>;
   /** Live offer + lines when `projects/search` (CRM_TIMELINE) has no row yet. */
   findTimelineDocument(findoc: string): Promise<TimelineSearchHit | null>;
   create(o: NewEntity<Offer>): Promise<Offer>;
@@ -156,6 +176,8 @@ export interface OffersRepo {
 
 export interface TasksRepo {
   listByDoctor(doctorId: string): Promise<Task[]>;
+  /** api.crm.actions/getPendings – full JS response (`data`, `projects`, …) */
+  pendingsEnvelope(doctorId: string): Promise<S1RawJsResponse>;
   /** api.crm.actions/getPendings {trdr}: the tasks (`data`) and the customer's projects (top-level `projects`) in one call */
   pendingsByDoctor(doctorId: string): Promise<{ tasks: Task[]; projects: ProjectSummary[] }>;
   /** the logged-in salesperson's open items across customers, dated up to `toDate` ("yyyy-mm-dd") when given */
@@ -175,10 +197,15 @@ export interface TasksRepo {
   logCall(c: NewCallLog): Promise<{ id: string }>;
   /** api.crm.actions/getTimeline {soaction}: the chain of actions linked to it, newest first */
   timeline(soaction: string): Promise<TimelineEntry[]>;
+  timelineEnvelope(soaction: string): Promise<S1RawList>;
+  listByUserEnvelope(userId: string, toDate?: string): Promise<S1RawList>;
+  listForCalendarEnvelope(prsns: string[], fromDate: string, toDate: string): Promise<S1RawList>;
 }
 
 export interface CheckInsRepo {
   openForUser(userId: string, doctorId: string): Promise<CheckIn | null>;
+  /** api.crm.actions/getPendingArrivals – full envelope */
+  pendingArrivalsEnvelope(userId: string, doctorId: string): Promise<S1RawList>;
   create(c: NewEntity<CheckIn>): Promise<CheckIn>;
   update(id: string, patch: Partial<CheckIn>): Promise<CheckIn>;
   list(range?: DateRange, userId?: string): Promise<CheckIn[]>;
@@ -187,9 +214,15 @@ export interface CheckInsRepo {
 /** Master data that will come from SoftOne (items, targets, invoiced turnover). */
 export interface StatsRepo {
   listProducts(term?: string): Promise<Product[]>;
+  listProductsEnvelope(term?: string): Promise<S1RawList>;
   listHospitals(term?: string): Promise<Hospital[]>;
+  listHospitalsEnvelope(term?: string): Promise<S1RawList>;
   /** machine categories / marks / models for the equipment editor */
   machineCatalog(): Promise<MachineCatalog>;
+  /** api.crm/bootstrap `machine` subtree, unmapped */
+  machineCatalogEnvelope(): Promise<S1RawJsResponse>;
+  projectLookupsEnvelope(): Promise<S1RawJsResponse>;
+  salespeopleEnvelope(): Promise<S1RawJsResponse>;
   /** «+ Νέα …» in the equipment pickers: adds to a catalog list (or returns the entry of the same name) */
   createMachineRef(kind: MachineListKind, name: string, markId?: string): Promise<{ ref: MachineRef; existing: boolean }>;
   projectLookups(): Promise<ProjectLookups>;
@@ -199,12 +232,15 @@ export interface StatsRepo {
   salespeople(): Promise<Salesperson[]>;
   /** api.crm.products/list {q}: the first `limit` matches and how many there are in all */
   searchProducts(q: string, limit: number): Promise<{ total: number; items: ProductHit[] }>;
+  searchProductsEnvelope(q: string, limit: number): Promise<S1RawList>;
   findProduct(code: string): Promise<Product | null>;
   doctorHistory(doctorId: string): Promise<DoctorYearStat[]>;
   target(userId: string, year: number, month: number): Promise<Target | null>;
   turnover(userId: string, year: number, month: number): Promise<SalesTurnover[]>;
   /** Αναφορά Ημέρας of one salesperson (PRSN) – a single SoftOne call */
   dailyReport(userId: string, range: DateRange): Promise<DailyReport>;
+  /** api.crm/dashboard – full response unmapped */
+  dailyReportEnvelope(userId: string, range: DateRange): Promise<S1RawJsResponse>;
 }
 
 export interface DataProvider {

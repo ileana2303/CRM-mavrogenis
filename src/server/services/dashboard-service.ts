@@ -11,3 +11,7 @@ export function defaultRange(): DateRange {
 export function dailyReport(userId: string, range: DateRange): Promise<DailyReport> {
   return db().stats.dailyReport(userId, range);
 }
+
+export function dailyReportEnvelope(userId: string, range: DateRange) {
+  return db().stats.dailyReportEnvelope(userId, range);
+}

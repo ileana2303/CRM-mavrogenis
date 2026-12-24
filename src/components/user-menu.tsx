@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { el } from "@/lib/i18n/el";
-import { logoutAction } from "@/app/(auth)/login/actions";
+import { useLogoutMutation } from "@/hooks/mutations/auth";
 import { ChangePasswordModal } from "./change-password-modal";
 import { Icon } from "./icons";
 
@@ -21,6 +21,7 @@ export function UserMenu({ name, role, compact = false }: { name: string; role: 
   const [passwordOpen, setPasswordOpen] = useState(false);
   const closePassword = useCallback(() => setPasswordOpen(false), []);
   const root = useRef<HTMLDivElement>(null);
+  const logout = useLogoutMutation();
 
   useEffect(() => {
     if (!open) return;
@@ -79,16 +80,22 @@ export function UserMenu({ name, role, compact = false }: { name: string; role: 
             <Icon.key size={18} />
             {el.password.title}
           </button>
-          <form action={logoutAction}>
-            <button role="menuitem" className="w-full flex items-center gap-3 min-h-11 px-3 rounded-xl text-left font-medium text-danger-500 hover:bg-red-50">
-              <Icon.logout size={18} />
-              {el.app.logout}
-            </button>
-          </form>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={logout.isPending}
+            onClick={() => {
+              setOpen(false);
+              logout.mutate({});
+            }}
+            className="w-full flex items-center gap-3 min-h-11 px-3 rounded-xl text-left font-medium text-danger-500 hover:bg-red-50"
+          >
+            <Icon.logout size={18} />
+            {el.app.logout}
+          </button>
         </div>
       )}
 
-      {/* outside the dropdown: closing the menu must not unmount the modal */}
       <ChangePasswordModal open={passwordOpen} onClose={closePassword} />
     </div>
   );

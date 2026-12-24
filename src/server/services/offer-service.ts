@@ -1,21 +1,35 @@
 import { athensToday } from "@/lib/athens";
 import { db } from "../data";
+import type { S1RawList } from "../data/provider";
 import type { Session } from "../auth/jwt";
 import type { Offer, OfferClosed, OfferSort } from "../domain/types";
+import { fromS1 } from "./from-s1";
 import { offerPrice, sum } from "./pricing";
 
 const now = () => new Date().toISOString();
 
+export function offersFromEnvelope(res: S1RawList): Offer[] {
+  return (res.data ?? []).map((row) => fromS1.offer(row));
+}
+
+/** Full `api.crm.offers/list` envelope for REST + React Query (unmapped rows). */
 export function listOffersForDoctor(doctorId: string, sort?: OfferSort) {
   return db().offers.listByDoctor(doctorId, sort);
 }
 
-export function getOffer(id: string) {
+/** Mapped offer for mutations and server pages that need domain fields. */
+export async function getOffer(id: string): Promise<Offer | null> {
+  const res = await db().offers.findById(id);
+  const row = res.data?.[0];
+  return row ? fromS1.offer(row) : null;
+}
+
+export function getOfferEnvelope(id: string) {
   return db().offers.findById(id);
 }
 
 export async function listOfferRequests() {
-  const offers = await db().offers.listAll();
+  const offers = offersFromEnvelope(await db().offers.listAll());
   const pending = offers.filter((o) => o.status === "REQUESTED").sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
   const answered = offers
     .filter((o) => o.status !== "REQUESTED" && o.answeredAt)

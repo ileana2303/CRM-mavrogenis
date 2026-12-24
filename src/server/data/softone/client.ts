@@ -106,8 +106,8 @@ export class S1Client {
     return this.service<{ id: string }>("setData", { clientID, object, ...(form ? { form } : {}), ...(key !== undefined ? { key } : {}), data });
   }
 
-  delData(clientID: string, object: string, key: string | number) {
-    return this.service("delData", { clientID, object, key });
+  delData(clientID: string, object: string, key: string | number, form?: string) {
+    return this.service("delData", { clientID, object, ...(form ? { form } : {}), key });
   }
 
   /** JS web-script call: /JS/<script>/<fn>. Returns the whole envelope (data + paging). */

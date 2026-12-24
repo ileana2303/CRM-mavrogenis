@@ -18,6 +18,23 @@ export async function calendarItems(prsns: string[], from: string, to: string): 
   return (await db().tasks.listForCalendar([...new Set(prsns)], from, to)).sort(byWhen);
 }
 
+export function pendingsEnvelope(doctorId: string) {
+  return db().tasks.pendingsEnvelope(doctorId);
+}
+
+export function myDayEnvelope(user: Session) {
+  const t = athensToday();
+  return db().tasks.listByUserEnvelope(user.userId, t);
+}
+
+export function calendarItemsEnvelope(prsns: string[], from: string, to: string) {
+  return db().tasks.listForCalendarEnvelope([...new Set(prsns)], from, to);
+}
+
+export function taskTimelineEnvelope(soaction: string) {
+  return db().tasks.timelineEnvelope(soaction);
+}
+
 /** A customer's Εκκρεμότητες, calls, emails and meetings – every salesperson's (api.crm.actions/getPendings {trdr}). */
 export async function pendingForDoctor(doctorId: string) {
   const { tasks, projects } = await db().tasks.pendingsByDoctor(doctorId);

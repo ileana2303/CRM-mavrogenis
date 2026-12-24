@@ -10,6 +10,25 @@ export function searchTimeline(params: {
   dateTo?: string;
   page?: number;
   pageSize?: number;
+}) {
+  return db().projects.searchEnvelope({
+    q1: params.q1,
+    q2: params.q2,
+    dateFrom: params.dateFrom,
+    dateTo: params.dateTo,
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? 30,
+    withItems: false,
+  });
+}
+
+export function searchTimelineMapped(params: {
+  q1?: string;
+  q2?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  page?: number;
+  pageSize?: number;
 }): Promise<TimelineSearchPage> {
   return db().projects.search({
     q1: params.q1,

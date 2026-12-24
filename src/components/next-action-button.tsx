@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { el } from "@/lib/i18n/el";
 import { athensDate } from "@/lib/athens";
 import type { ActionKind, NextActionKind } from "@/server/domain/types";
-import { ActionForm, type ActionResult } from "./action-form";
+import { MutationForm, MutationSubmit } from "./mutation-form";
+import { useNextActionMutation } from "@/hooks/mutations/customers";
+import { recordFromFormData } from "@/lib/api/form-data";
 import { Modal } from "./modal";
 import { Field } from "./ui";
 import { OwnerSelect } from "./owner-select";
@@ -39,7 +41,6 @@ function nextHour(): string {
  * item, which is closed when the offer is saved – an abandoned form leaves it open.
  */
 export function NextActionButton({
-  action,
   taskId,
   doctorId,
   filter,
@@ -49,7 +50,6 @@ export function NextActionButton({
   back,
   projects,
 }: {
-  action: (fd: FormData) => Promise<ActionResult>;
   taskId: string;
   doctorId: string;
   filter?: string;
@@ -64,6 +64,7 @@ export function NextActionButton({
   projects?: NextOfferProject[];
 }) {
   const router = useRouter();
+  const mutation = useNextActionMutation(doctorId, taskId);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Choice>("CALL");
   const [offerProject, setOfferProject] = useState(projectId ?? "");
@@ -85,7 +86,7 @@ export function NextActionButton({
         → {el.pending.next}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={el.pending.nextTitle} footer={el.pending.nextNote}>
-        <ActionForm action={action} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
+        <MutationForm mutation={mutation} buildBody={recordFromFormData} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
           <input type="hidden" name="taskId" value={taskId} />
           <input type="hidden" name="doctorId" value={doctorId} />
           {filter && <input type="hidden" name="filter" value={filter} />}
@@ -167,11 +168,11 @@ export function NextActionButton({
                 <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
                   Άκυρο
                 </button>
-                <button className="btn-primary">{el.pending.nextSave}</button>
+                <MutationSubmit className="btn-primary">{el.pending.nextSave}</MutationSubmit>
               </div>
             </>
           )}
-        </ActionForm>
+        </MutationForm>
       </Modal>
     </>
   );

@@ -291,6 +291,53 @@ input.input[type="time"]::-webkit-calendar-picker-indicator {
   }
 }
 
+/* Non–top-layer dialogs (`show()` not `showModal()`) so Sonner stays above modals. */
+.app-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
+  margin: 0;
+  display: none;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  height: 100dvh;
+  border: 0;
+  padding: 5dvh 0 0;
+  overflow-y: auto;
+  background-color: rgb(15 23 42 / 0.14);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  align-items: flex-start;
+  justify-content: center;
+}
+.app-dialog[open] {
+  display: flex;
+}
+.app-dialog::backdrop {
+  display: none;
+}
+
+/* Above .app-dialog (8000); native top layer is not used for modals anymore. */
+[data-sonner-toaster] {
+  z-index: 10000 !important;
+  pointer-events: none;
+}
+[data-sonner-toast],
+[data-sonner-toast] * {
+  pointer-events: auto;
+}
+[data-sonner-toast] {
+  padding: 0.875rem 1.125rem !important;
+  font-size: 0.9375rem !important;
+  line-height: 1.45 !important;
+  min-width: min(20rem, calc(100vw - 2.5rem));
+}
+[data-sonner-toast] [data-title] {
+  font-size: 0.9375rem !important;
+  font-weight: 600;
+}
+
 /* ---- dictation recording (src/components/dictation-textarea.tsx) ---- */
 @keyframes dictation-rec-pulse {
   0%,

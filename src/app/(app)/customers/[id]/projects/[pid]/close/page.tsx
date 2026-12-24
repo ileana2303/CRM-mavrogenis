@@ -5,7 +5,8 @@ import { Select } from "@/components/select";
 import { fmtDate, fmtEur } from "@/lib/format";
 import { doctorFullName, getDoctor } from "@/server/services/customer-service";
 import { getProject } from "@/server/services/project-service";
-import { closeProjectAction } from "../../actions";
+import { CloseProjectClient } from "./close-client";
+import { CloseProjectSubmitButton } from "@/components/mutation-submit-buttons";
 import { SOON } from "@/lib/features";
 import { ComingSoon } from "@/components/coming-soon";
 
@@ -19,8 +20,7 @@ export default async function ClosePage({ params }: { params: Promise<{ id: stri
   const back = `/customers/${id}/projects/${pid}`;
 
   return (
-    <form action={closeProjectAction} className="flex flex-col gap-4">
-      <input type="hidden" name="projectId" value={pid} />
+    <CloseProjectClient doctorId={id} projectId={pid} className="flex flex-col gap-4">
       <BackLink href={back} />
       <PageTitle>{el.close.title}</PageTitle>
 
@@ -78,8 +78,8 @@ export default async function ClosePage({ params }: { params: Promise<{ id: stri
       </div>
 
       <div className="flex justify-end">
-        <button className="btn-danger">{el.close.confirm}</button>
+        <CloseProjectSubmitButton />
       </div>
-    </form>
+    </CloseProjectClient>
   );
 }

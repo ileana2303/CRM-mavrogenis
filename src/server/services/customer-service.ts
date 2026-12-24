@@ -16,6 +16,18 @@ export function getDoctor(id: string) {
   return db().doctors.findById(id);
 }
 
+export function getDoctorEnvelope(id: string) {
+  return db().doctors.getData(id);
+}
+
+export function customerTimelineEnvelope(doctorId: string) {
+  return db().doctors.timelineEnvelope(doctorId);
+}
+
+export function searchDoctorsEnvelope(q: DoctorSearch) {
+  return db().doctors.searchEnvelope(q);
+}
+
 export async function createDoctor(input: DoctorInput, user: Session): Promise<Doctor> {
   const now = new Date().toISOString();
   return db().doctors.create({ ...input, createdAt: now, updatedAt: now });

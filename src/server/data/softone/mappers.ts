@@ -681,6 +681,7 @@ export function rowToTimelineEntry(r: S1TimelineRow): TimelineEntry {
     label: KIND_BY_OBJECT[objectType] ? undefined : objectType,
     code: pickCol(r, "code") ?? "",
     status: status === undefined ? undefined : Number(status),
+    ...timelineProjectFields(r),
     at,
     comments: pickCol(r, "comments") ?? "",
   };
@@ -689,13 +690,27 @@ export function rowToTimelineEntry(r: S1TimelineRow): TimelineEntry {
 /**
  * Row of the document timelines (checked 2026-11-19), column case differs, pickCol ignores it:
  *   api.crm.projects/getTimeline {prjc}  → { unit: "crm" | "emporiko", id, soredir, sosource, trndate, code, comments?, amnt, fprms, image }
- *   api.crm.customers/getTimeline {trdr} → { OBJTYPE: "1" document | "2" action, ID, SOREDIR, SOSOURCE, TFPRMS, TRNDATE, CODE,
- *                                            COMMENTS?, AMNT, FPRMS, IMAGE, REDIR, COMPANY, CCCCRMSTATUS?, CCCCRMSTATUSNAME?,
- *                                            ACTSTATUS? (actions), SALESMANNAME?, FROMDATE?, FINALDATE? }
+ *   api.crm.customers/getTimeline {trdr} → { OBJTYPE, ID, TRNDATE, CODE, AMNT, FPRMS, SALESMANNAME?, PROJECTID?, PROJECT?,
+ *                                            FROMDATE?, FINALDATE?, … } (plus CCCCRMSTATUS* on offers)
  * SOREDIR on actions: 1 call, 2 meeting, 3 task, 4 email (0 = plain SOACTION → OTHER). Commercial rows (unit emporiko / OBJTYPE 1) = offers.
  * fprms (SoftOne's type name) is shown as is.
  */
 const KIND_BY_SOREDIR: Record<string, TimelineKind> = { "1": "CALL", "2": "MEETING", "3": "TASK", "4": "EMAIL" };
+
+/** SoftOne uses PROJECTID / PROJECT on customer getTimeline; prjc* on other scripts. -100 = «Χωρίς Project». */
+function timelineProjectFields(r: S1TimelineRow): Pick<TimelineEntry, "projectId" | "projectName" | "projectCode"> {
+  const rawId = pickCol(r, "projectid", "prjc", "PRJC");
+  const projectName = pickCol(r, "project", "prjc_name", "prjcName", "prjcname", "prjc_prjc_name", "PRJC_NAME");
+  const projectCode = pickCol(r, "prjc_code", "prjcCode", "prjccode", "prjc_prjc_code", "PRJC_CODE");
+  const projectId = rawId && rawId !== "-100" ? rawId : undefined;
+  if (!projectId && !projectName && !projectCode) return {};
+  return {
+    ...(projectId ? { projectId: String(projectId) } : {}),
+    ...(projectName ? { projectName } : {}),
+    ...(projectCode ? { projectCode } : {}),
+  };
+}
+
 export function rowToDocTimelineEntry(r: S1TimelineRow, amountBasis: "NET" | "TOTAL"): TimelineEntry {
   const id = pickCol(r, "id");
   const at = s1DateTimeToIso(pickCol(r, "trndate"));
@@ -720,6 +735,7 @@ export function rowToDocTimelineEntry(r: S1TimelineRow, amountBasis: "NET" | "TO
     ...(commercial ? { crmStatus: crmSt, crmStatusName } : {}),
     ...(!commercial && actSt !== undefined && actSt !== "" ? { status: Number(actSt) } : {}),
     salesmanName: pickCol(r, "salesmanname"),
+    ...timelineProjectFields(r),
     at,
     fromDate: s1DateTimeToIso(pickCol(r, "fromdate")),
     finalDate: s1DateTimeToIso(pickCol(r, "finaldate")),

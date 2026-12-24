@@ -12,6 +12,10 @@ export function openCheckIn(doctorId: string, user: Session) {
   return db().checkIns.openForUser(user.userId, doctorId);
 }
 
+export function pendingArrivalsEnvelope(doctorId: string, user: Session) {
+  return db().checkIns.pendingArrivalsEnvelope(user.userId, doctorId);
+}
+
 export async function arrive(doctorId: string, user: Session, geo: Geo) {
   const open = await db().checkIns.openForUser(user.userId, doctorId);
   if (open) return open;

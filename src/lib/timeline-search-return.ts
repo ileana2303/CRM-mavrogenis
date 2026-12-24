@@ -210,6 +210,14 @@ export function safeDashboardBackHref(raw: string | null | undefined): string | 
   return raw;
 }
 
+/** Dashboard or customer routes only — for `?back=` on detail pages (no open redirects). */
+export function safeAppBackHref(raw: string | null | undefined): string | null {
+  if (!raw?.startsWith("/")) return null;
+  if (raw.includes("://") || raw.startsWith("//")) return null;
+  if (raw.startsWith("/dashboard") || raw.startsWith("/customers/")) return raw;
+  return null;
+}
+
 export function withBackQuery(path: string, back: string): string {
   const [base, qs] = path.split("?");
   const p = new URLSearchParams(qs ?? "");

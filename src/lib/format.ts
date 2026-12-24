@@ -1,4 +1,9 @@
 import { TZ, athensToday } from "./athens";
+import type { Doctor } from "@/server/domain/types";
+
+export const doctorFullName = (d: Pick<Doctor, "firstName" | "lastName">) => [d.firstName, d.lastName].filter(Boolean).join(" ").trim() || "—";
+
+export const turnoverPerVisit = (turnover: number, visits: number) => (visits > 0 ? turnover / visits : 0);
 
 const eur = new Intl.NumberFormat("el-GR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const eur2 = new Intl.NumberFormat("el-GR", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });

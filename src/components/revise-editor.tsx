@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { el } from "@/lib/i18n/el";
 import { fmtEur } from "@/lib/format";
 import type { ProjectLine } from "@/server/domain/types";
-import { offerPrice, sum } from "@/server/services/pricing";
+import { offerPrice, sum } from "@/lib/pricing";
 import { PctInput } from "./lines-editor";
 
 /** Slide 17: previous price vs new discounts → new price. Serialises to hidden input `lines`. */

@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (session && !expired) redirect(homeFor(session.role));
   return (
     <PublicShell>
-      <LoginForm next={next} expired={!!expired} passwordChanged={!!changed} />
+      <LoginForm next={next} />
     </PublicShell>
   );
 }

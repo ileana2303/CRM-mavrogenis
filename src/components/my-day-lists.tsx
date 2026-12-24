@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { el } from "@/lib/i18n/el";
 import { fmtDate } from "@/lib/format";
 import type { Session } from "@/server/auth/jwt";
+import type { MyDayUi } from "@/lib/map-pending";
 import type { Task } from "@/server/domain/types";
-import { myDay } from "@/server/services/task-service";
+import { useMyDayQuery } from "@/hooks/queries/tasks";
 import { TaskTitle } from "./task-title";
 import { TaskActions } from "./task-actions";
 
@@ -12,9 +15,10 @@ import { TaskActions } from "./task-actions";
  * earlier, across customers (api.crm.actions/getPendings {prsn, toDate}). Each can be completed or followed up in place;
  * `back` is the page the row actions return to. Top of the Αναφορά Ημέρας.
  */
-export async function MyDayLists({ session, back }: { session: Session; back: string }) {
-  const { today, overdue, dueToday } = await myDay(session);
+export function MyDayLists({ session, back }: { session: Session; back: string }) {
   const meId = session.s1Prsn ?? session.userId;
+  const { data } = useMyDayQuery(meId);
+  const { today, overdue, dueToday } = data ?? { today: "", overdue: [], dueToday: [] } satisfies MyDayUi;
   const daysLate = (d: string) => Math.round((Date.parse(today) - Date.parse(d)) / 86_400_000);
 
   return (

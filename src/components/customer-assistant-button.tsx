@@ -5,6 +5,7 @@ import { el } from "@/lib/i18n/el";
 import { Icon } from "./icons";
 import { AssistantMarkdown } from "./assistant-markdown";
 import { Modal } from "./modal";
+import { appToast } from "@/lib/toast";
 
 type Message = { role: "user" | "assistant"; content: string };
 
@@ -61,6 +62,10 @@ export function CustomerAssistantButton({
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, pending]);
 
+  useEffect(() => {
+    if (error) appToast.error(`${el.assistant.error}: ${error}`);
+  }, [error]);
+
   const loadBriefing = () => {
     setError(null);
     setMessages([]);
@@ -115,12 +120,6 @@ export function CustomerAssistantButton({
   const modal = (
     <Modal open={open} onClose={() => setOpen(false)} title={title} width="55rem" maxHeight="88dvh">
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pb-5 pt-1">
-        {error && (
-          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-            <p className="font-semibold">{el.assistant.error}</p>
-            <p className="mt-0.5 break-words">{error}</p>
-          </div>
-        )}
         <div ref={scrollRef} className="flex min-h-[18rem] max-h-[min(68dvh,42rem)] flex-1 flex-col gap-3 overflow-y-auto">
           {loadingBriefing ? (
             <AssistantSkeleton />

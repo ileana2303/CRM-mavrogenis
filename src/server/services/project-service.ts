@@ -1,5 +1,9 @@
 import { athensToday } from "@/lib/athens";
 import { db } from "../data";
+import type { S1RawList } from "../data/provider";
+import { fromS1 } from "./from-s1";
+import { offersFromEnvelope } from "./offer-service";
+import type { S1ProjectRow } from "../data/softone/mappers";
 import type { Session } from "../auth/jwt";
 import type {
   FollowUp,
@@ -65,12 +69,29 @@ export function getProjectDetail(id: string) {
   return db().projects.detail(id);
 }
 
+export function getProjectDetailEnvelope(id: string) {
+  return db().projects.detailEnvelope(id);
+}
+
+export function projectTimelineEnvelope(projectId: string) {
+  return db().projects.timelineEnvelope(projectId);
+}
+
 /** «Επεξεργασία» of a project: compared with SoftOne's current header, only the changed fields are sent. */
 export async function updateProject(id: string, edit: ProjectEdit) {
   const current = await db().projects.detail(id);
   if (!current) throw new Error(`Το project ${id} δεν βρέθηκε στο SoftOne.`);
   await db().projects.edit(id, edit, current);
   return current;
+}
+
+/** «Διαγραφή»: delData on PRJC (form _CRM_) – permanent. */
+export async function deleteProject(projectId: string, doctorId: string) {
+  if (!/^\d+$/.test(projectId)) throw new Error(`Μη έγκυρο project: ${projectId}`);
+  const current = await db().projects.detail(projectId);
+  if (!current) throw new Error(`Το project ${projectId} δεν βρέθηκε στο SoftOne.`);
+  if (current.doctorId !== doctorId) throw new Error("Το project δεν ανήκει σε αυτόν τον πελάτη.");
+  await db().projects.remove(projectId);
 }
 
 /** Stage change from the project screen → PRJC.PRJSTATE */
@@ -104,9 +125,17 @@ export function createProjectCompany(name: string) {
   return db().stats.createProjectCompany(name);
 }
 
-/** The doctor's projects as SoftOne lists them (code, title, active) – what the project list shows today. */
+/** Full `api.crm.customers/projects` envelope (all pages merged), rows unmapped. */
 export function listProjectSummaries(doctorId: string, sort?: ProjectSort) {
   return db().projects.summariesByDoctor(doctorId, sort);
+}
+
+/** Mapped summaries for server logic that still needs `ProjectSummary`. */
+export async function projectSummariesFromEnvelope(res: S1RawList) {
+  const prjc = await db().stats.projectLookups();
+  const states = new Map(prjc.states.map((s) => [s.id, s.name]));
+  const categories = new Map(prjc.categories.map((c) => [c.id, c.name]));
+  return (res.data ?? []).map((row) => fromS1.projectSummary(row as unknown as S1ProjectRow, { states, categories }));
 }
 
 /** Actions and offers on the project (api.crm.projects/getTimeline), newest first. */
@@ -121,11 +150,12 @@ export function getProject(id: string) {
 export async function getProjectBundle(id: string) {
   const project = await db().projects.findById(id);
   if (!project) return null;
-  const [events, offers, followUps] = await Promise.all([
+  const [events, offerRes, followUps] = await Promise.all([
     db().projects.listEvents(id),
     db().offers.listByProject(id),
     db().projects.listFollowUps(id),
   ]);
+  const offers = offersFromEnvelope(offerRes).sort((a, b) => b.version - a.version);
   return { project, events, offers, followUps, latestOffer: offers[0] ?? null };
 }
 
@@ -165,7 +195,7 @@ export async function createProject(doctorId: string, input: NewProjectInput, us
 export async function requestOffer(project: Project, user: Session): Promise<Offer> {
   const year = project.code.split("-")[1];
   const seq = project.code.split("-")[2];
-  const existing = await db().offers.listByProject(project.id);
+  const existing = offersFromEnvelope(await db().offers.listByProject(project.id)).sort((a, b) => b.version - a.version);
   const version = (existing[0]?.version ?? 0) + 1;
   const lines: OfferLine[] = project.lines.map((l) => ({
     lineNo: l.lineNo,
@@ -301,7 +331,7 @@ export async function closeProject(project: Project, lines: CloseLineInput[], us
   const wonCount = newLines.filter((l) => l.won).length;
   const stage: Project["stage"] = wonCount === 0 ? "LOST" : wonCount === newLines.length ? "WON" : "PARTIAL";
   const updated = await db().projects.update(project.id, { lines: newLines, stage, status: "CLOSED", closedAt: now() });
-  const offers = await db().offers.listByProject(project.id);
+  const offers = offersFromEnvelope(await db().offers.listByProject(project.id)).sort((a, b) => b.version - a.version);
   if (offers[0]) {
     await db().offers.update(offers[0].id, { closed: stage === "WON" ? "YES" : stage === "LOST" ? "NO" : "PARTIAL" });
   }

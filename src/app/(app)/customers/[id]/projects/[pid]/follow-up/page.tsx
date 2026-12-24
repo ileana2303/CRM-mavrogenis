@@ -6,7 +6,8 @@ import { el } from "@/lib/i18n/el";
 import { fmtDate } from "@/lib/format";
 import { doctorFullName, getDoctor } from "@/server/services/customer-service";
 import { getProject } from "@/server/services/project-service";
-import { followUpAction } from "../../actions";
+import { FollowUpClient } from "./follow-up-client";
+import { AppSaveButton } from "@/components/mutation-submit-buttons";
 import { SOON } from "@/lib/features";
 import { ComingSoon } from "@/components/coming-soon";
 
@@ -19,10 +20,9 @@ export default async function FollowUpPage({ params }: { params: Promise<{ id: s
   if (!doctor || !project) notFound();
 
   return (
-    <form action={followUpAction} className="flex flex-col gap-4">
-      <input type="hidden" name="projectId" value={pid} />
+    <FollowUpClient doctorId={id} projectId={pid} className="flex flex-col gap-4">
       <BackLink href={`/customers/${id}/projects/${pid}`} />
-      <PageTitle right={<button className="btn-primary">{el.app.save}</button>}>{el.followUp.title}</PageTitle>
+      <PageTitle right={<AppSaveButton />}>{el.followUp.title}</PageTitle>
       <p className="text-sm text-[var(--muted)] -mt-2">
         {el.projects.project}: <span className="font-semibold text-[var(--text)]">{project.title}</span> · {el.projects.customer}:{" "}
         <span className="font-semibold text-[var(--text)]">
@@ -52,8 +52,8 @@ export default async function FollowUpPage({ params }: { params: Promise<{ id: s
         </Field>
       </div>
       <div className="flex justify-end">
-        <button className="btn-primary">{el.app.save}</button>
+        <AppSaveButton />
       </div>
-    </form>
+    </FollowUpClient>
   );
 }

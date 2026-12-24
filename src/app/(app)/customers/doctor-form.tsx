@@ -1,30 +1,30 @@
+"use client";
+
 import Link from "next/link";
 import { BackLink, Field, Notice, PageTitle, Radios, entries } from "@/components/ui";
+import { MutationForm, MutationSubmit } from "@/components/mutation-form";
 import { el } from "@/lib/i18n/el";
-import type { Doctor, Hospital } from "@/server/domain/types";
-import { saveDoctorAction } from "./actions";
-import { ActionForm } from "@/components/action-form";
+import type { Hospital } from "@/server/domain/types";
+import { doctorQueryOptions } from "@/hooks/queries/customers";
+import { useQuery } from "@tanstack/react-query";
+import { useHospitalsQuery } from "@/hooks/queries/misc";
+import { useSaveDoctorMutation } from "@/hooks/mutations/customers";
+import { doctorBodyFromFormData } from "@/lib/api/form-data";
 import { Select } from "@/components/select";
 import { AfmField } from "@/components/afm-field";
 import { HospitalPicker } from "@/components/hospital-picker";
 import { SalesmanSelect } from "@/components/salesman-select";
 
-export function DoctorForm({
-  doctor,
-  hospitals,
-  title,
-  backHref,
-}: {
-  doctor?: Doctor;
-  hospitals: Hospital[];
-  title: string;
-  backHref: string;
-}) {
+export function DoctorForm({ doctorId, title, backHref }: { doctorId?: string; title: string; backHref: string }) {
+  const { data: doctor } = useQuery({ ...doctorQueryOptions(doctorId ?? "_"), enabled: !!doctorId });
+  const { data: hospitals = [] } = useHospitalsQuery();
+  const saveDoctor = useSaveDoctorMutation();
   // master list + any linked hospital that is not in the list (inactive etc.)
   const options: Hospital[] = [...hospitals];
   for (const h of doctor?.hospitals ?? []) if (!options.some((o) => o.id === h.id)) options.push(h);
+  if (doctorId && !doctor) return null;
   return (
-    <ActionForm action={saveDoctorAction} className="flex flex-col gap-4">
+    <MutationForm mutation={saveDoctor} buildBody={doctorBodyFromFormData} className="flex flex-col gap-4">
       {doctor && <input type="hidden" name="id" value={doctor.id} />}
       <BackLink href={backHref} />
       {/* actions live in the title row (top right) so they are reachable without scrolling the form */}
@@ -37,10 +37,10 @@ export function DoctorForm({
                 {el.app.cancel}
               </Link>
             )}
-            <button name="intent" value="consent" className="btn-secondary">
+            <MutationSubmit name="intent" value="consent" className="btn-secondary">
               {el.customer.consent}
-            </button>
-            <button className="btn-primary">{el.app.save}</button>
+            </MutationSubmit>
+            <MutationSubmit className="btn-primary">{el.app.save}</MutationSubmit>
           </div>
         }
       >
@@ -117,6 +117,6 @@ export function DoctorForm({
           <SalesmanSelect className="sm:col-span-2" current={doctor ? { id: doctor.salesmanId, name: doctor.salesmanName } : undefined} />
         </div>
       </div>
-    </ActionForm>
+    </MutationForm>
   );
 }

@@ -76,7 +76,8 @@ export function Timeline({
               const crmStatus = e.crmStatusName && e.crmStatus && e.crmStatusName !== e.crmStatus
                 ? `${e.crmStatusName} (${e.crmStatus})`
                 : e.crmStatusName ?? e.crmStatus;
-              const hasPrimaryDetails = e.salesmanName || e.fromDate || e.finalDate;
+              const projectLabel = [e.projectName, e.projectCode ? `(${e.projectCode})` : ""].filter(Boolean).join(" ");
+              const hasPrimaryDetails = e.salesmanName || projectLabel || e.fromDate || e.finalDate;
               const fdoc = e.kind === "OFFER" ? offerFindoc(e.findoc, e.id) : undefined;
               return (
                 <li key={e.id} className="relative grid grid-cols-[40px_minmax(0,1fr)] gap-3">
@@ -108,7 +109,7 @@ export function Timeline({
                       </div>
                     </div>
                     {(hasPrimaryDetails || e.amount !== undefined || e.comments) && (
-                      <dl className="mt-3 grid grid-cols-4 gap-x-1.5 rounded-xl bg-slate-50 px-2 py-2.5 text-sm text-slate-900 sm:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] sm:gap-x-4 sm:px-3">
+                      <dl className="mt-3 grid grid-cols-4 gap-x-1.5 rounded-xl bg-slate-50 px-2 py-2.5 text-sm text-slate-900 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_repeat(3,minmax(0,1fr))] sm:gap-x-4 sm:px-3">
                         {e.salesmanName && (
                           <div className="col-start-1 row-start-1 min-w-0">
                             <dt className="flex items-center gap-1 text-[10px] font-medium text-[var(--muted)] sm:text-xs">
@@ -118,10 +119,19 @@ export function Timeline({
                             <dd className="mt-0.5 break-words font-medium">{e.salesmanName}</dd>
                           </div>
                         )}
-                        {e.fromDate && <TimelineDate label={el.timelineSearch.from} at={e.fromDate} className="col-start-2" />}
-                        {e.finalDate && <TimelineDate label={el.timelineSearch.until} at={e.finalDate} className="col-start-3" />}
+                        {projectLabel && (
+                          <div className="col-start-2 row-start-1 min-w-0 max-sm:col-span-2">
+                            <dt className="flex items-center gap-1 text-[10px] font-medium text-[var(--muted)] sm:text-xs">
+                              <Icon.briefcase size={14} className="hidden shrink-0 min-[480px]:block" />
+                              {el.timelineSearch.project}
+                            </dt>
+                            <dd className="mt-0.5 break-words font-medium">{projectLabel}</dd>
+                          </div>
+                        )}
+                        {e.fromDate && <TimelineDate label={el.timelineSearch.from} at={e.fromDate} className="max-sm:col-start-1 sm:col-start-3" />}
+                        {e.finalDate && <TimelineDate label={el.timelineSearch.until} at={e.finalDate} className="max-sm:col-start-2 sm:col-start-4" />}
                         {e.amount !== undefined && (
-                          <div className="col-start-4 row-start-1 min-w-0 text-right">
+                          <div className="col-start-4 row-start-1 min-w-0 text-right max-sm:col-span-2 max-sm:col-start-3 sm:col-start-5">
                             <dt className="break-words text-[10px] font-medium text-[var(--muted)] sm:text-xs">{e.amountBasis ? el.timeline.amountBasis[e.amountBasis] : el.timelineSearch.total}</dt>
                             <dd className="mt-0.5 break-words text-xs font-semibold tabular-nums text-brand-800 sm:text-sm">{fmtEur(e.amount, true)}</dd>
                           </div>

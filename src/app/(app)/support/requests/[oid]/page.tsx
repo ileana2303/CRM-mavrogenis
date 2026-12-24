@@ -8,7 +8,8 @@ import { requireUser } from "@/server/auth/current-user";
 import { db } from "@/server/data";
 import { getOffer } from "@/server/services/offer-service";
 import { doctorFullName } from "@/server/services/customer-service";
-import { priceOfferAction } from "../../actions";
+import { PriceRequestForm } from "./price-request-form";
+import { SupportPriceSubmitButton } from "@/components/mutation-submit-buttons";
 
 export const metadata = { title: el.supportArea.price };
 
@@ -20,8 +21,7 @@ export default async function PriceRequestPage({ params }: { params: Promise<{ o
   const [doctor, project, requester] = await Promise.all([db().doctors.findById(offer.doctorId), db().projects.findById(offer.projectId), db().users.findById(offer.requestedBy)]);
 
   return (
-    <form action={priceOfferAction} className="flex flex-col gap-4">
-      <input type="hidden" name="offerId" value={offer.id} />
+    <PriceRequestForm offerId={offer.id} lines={offer.lines}>
       <BackLink href="/support/requests" />
       <PageTitle right={<OfferStatusBadge status={offer.status} />}>
         {offer.title} · {offer.number}/V{offer.version}
@@ -62,10 +62,10 @@ export default async function PriceRequestPage({ params }: { params: Promise<{ o
             <textarea name="supportNotes" className="input" rows={2} placeholder="Πχ. Ισχύς προσφοράς 30 ημέρες, παράδοση 4 εβδομάδες" />
           </Field>
           <div className="flex justify-end">
-            <button className="btn-primary">{el.supportArea.priceAndReturn}</button>
+            <SupportPriceSubmitButton />
           </div>
         </>
       )}
-    </form>
+    </PriceRequestForm>
   );
 }

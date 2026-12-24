@@ -447,6 +447,10 @@ export interface TimelineEntry {
   crmStatus?: string;
   crmStatusName?: string;
   salesmanName?: string;
+  /** PRJC link when SoftOne sends it on getTimeline rows */
+  projectId?: string;
+  projectName?: string;
+  projectCode?: string;
   /** ISO instant (Athens wall-clock converted) */
   at: string;
   fromDate?: string;

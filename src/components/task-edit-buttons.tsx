@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { el } from "@/lib/i18n/el";
 import type { Task } from "@/server/domain/types";
-import { customerProjectsAction, deleteTaskAction, editTaskAction } from "@/app/(app)/customers/actions";
-import { ActionForm } from "./action-form";
+import { apiGet } from "@/lib/api/http";
+import { MutationForm, MutationSubmit } from "./mutation-form";
+import { useDeleteTaskMutation, useEditTaskMutation } from "@/hooks/mutations/customers";
+import { recordFromFormData } from "@/lib/api/form-data";
 import { DateInput } from "./date-input";
 import { Icon } from "./icons";
 import { Modal } from "./modal";
@@ -70,6 +72,7 @@ function useDone(setOpen: (o: boolean) => void, change: TaskChange, onChanged?: 
 
 function EditTaskButton({ task, projects: given, onChanged }: { task: Task; projects?: EditProject[]; onChanged?: (c: TaskChange) => void }) {
   const kind = task.kind ?? "TASK";
+  const editMutation = useEditTaskMutation(task.doctorId, task.id);
   const [open, setOpen] = useState(false);
   const done = useDone(setOpen, "edited", onChanged);
   const [projectId, setProjectId] = useState(task.projectId ?? "");
@@ -80,11 +83,15 @@ function EditTaskButton({ task, projects: given, onChanged }: { task: Task; proj
   useEffect(() => {
     if (!open || loaded || !task.doctorId) return;
     let live = true;
-    customerProjectsAction(task.doctorId).then((r) => {
-      if (!live) return;
-      if ("error" in r) setLoadError(r.error);
-      else setLoaded(r.projects);
-    });
+    apiGet<{ projects: EditProject[] }>(`/api/customers/${task.doctorId}/projects`)
+      .then((r) => {
+        if (!live) return;
+        setLoaded(r.projects);
+      })
+      .catch((e) => {
+        if (!live) return;
+        setLoadError(e instanceof Error ? e.message : String(e));
+      });
     return () => {
       live = false;
     };
@@ -104,7 +111,7 @@ function EditTaskButton({ task, projects: given, onChanged }: { task: Task; proj
         <Icon.pen size={18} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={el.pending.editTitle}>
-        <ActionForm action={editTaskAction} onDone={done} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
+        <MutationForm mutation={editMutation} buildBody={recordFromFormData} onDone={done} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 pt-2 text-left">
           <Hidden task={task} />
           <Field label={kind === "TASK" ? el.pending.newTitle : el.pending.nextComments} required={kind === "TASK"}>
             <textarea name="title" className="input min-h-20" required={kind === "TASK"} defaultValue={task.title} />
@@ -137,15 +144,16 @@ function EditTaskButton({ task, projects: given, onChanged }: { task: Task; proj
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
               Άκυρο
             </button>
-            <button className="btn-primary">{el.pending.editSave}</button>
+            <MutationSubmit className="btn-primary">{el.pending.editSave}</MutationSubmit>
           </div>
-        </ActionForm>
+        </MutationForm>
       </Modal>
     </>
   );
 }
 
 function DeleteTaskButton({ task, linked, onChanged }: { task: Task; linked?: boolean; onChanged?: (c: TaskChange) => void }) {
+  const deleteMutation = useDeleteTaskMutation(task.doctorId, task.id);
   const [open, setOpen] = useState(false);
   const done = useDone(setOpen, "deleted", onChanged);
   return (
@@ -154,7 +162,7 @@ function DeleteTaskButton({ task, linked, onChanged }: { task: Task; linked?: bo
         <Icon.trash size={18} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={el.pending.deleteTitle}>
-        <ActionForm action={deleteTaskAction} onDone={done} className="flex flex-col gap-4 px-5 pb-5 pt-2 text-left">
+        <MutationForm mutation={deleteMutation} buildBody={recordFromFormData} onDone={done} className="flex flex-col gap-4 px-5 pb-5 pt-2 text-left">
           <Hidden task={task} />
           <p className="font-medium text-slate-900 line-clamp-3">{task.title || el.timeline.kinds[task.kind ?? "TASK"]}</p>
           <p className="text-sm text-red-800">{el.pending.deleteWarn}</p>
@@ -163,9 +171,9 @@ function DeleteTaskButton({ task, linked, onChanged }: { task: Task; linked?: bo
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
               Άκυρο
             </button>
-            <button className="btn-danger">{el.pending.deleteConfirm}</button>
+            <MutationSubmit className="btn-danger">{el.pending.deleteConfirm}</MutationSubmit>
           </div>
-        </ActionForm>
+        </MutationForm>
       </Modal>
     </>
   );

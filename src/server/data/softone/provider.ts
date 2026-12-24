@@ -8,7 +8,8 @@ import { redirect } from "next/navigation";
 import { getSession } from "../../auth/session";
 import type { CheckIn, Doctor, MachineCatalog, MachineListKind, MachineRef, Salesperson, ProjectSummary, Task, TaskEdit, User } from "../../domain/types";
 import type { DataProvider, DoctorSearch, TimelineSearchQuery } from "../provider";
-import { S1Client, S1Error, s1ConfigFromEnv } from "./client";
+import { S1Client, S1Error, s1ConfigFromEnv, type S1Envelope } from "./client";
+import { passEnvelope, passJsResponse, passPayload } from "./pass-through";
 import { sortParam } from "@/lib/sort";
 import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskEditToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, projectEditToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
 
@@ -61,17 +62,22 @@ async function js<T>(script: string, fn: string, params: Record<string, unknown>
   }
 }
 
-/** Single doctor – read only through the owner's endpoint api.crm.customers/getData. */
-async function customerById(id: string): Promise<Doctor | null> {
-  if (!/^\d+$/.test(id)) return null;
+async function customerGetData(id: string) {
+  if (!/^\d+$/.test(id)) return passEnvelope<S1CustomerRow[]>({ success: true, data: [] });
   try {
     const res = await js<S1CustomerRow[]>("api.crm.customers", "getData", { trdr: Number(id) });
-    const row = res.data?.[0];
-    return row ? rowToDoctor(row) : null;
+    return passEnvelope(res);
   } catch (e) {
-    if (e instanceof S1Error && /no data/i.test(e.message)) return null;
+    if (e instanceof S1Error && /no data/i.test(e.message)) return passEnvelope<S1CustomerRow[]>({ success: true, data: [] });
     throw e;
   }
+}
+
+/** Single doctor – read only through the owner's endpoint api.crm.customers/getData. */
+async function customerById(id: string): Promise<Doctor | null> {
+  const res = await customerGetData(id);
+  const row = res.data?.[0];
+  return row ? rowToDoctor(row as unknown as S1CustomerRow) : null;
 }
 
 /** api.crm/bootstrap master row: { id, code, name, isActive, mark? } */
@@ -147,11 +153,26 @@ export const softOneProvider: DataProvider = {
   },
 
   doctors: {
-    async timeline(doctorId) {
+    getData: customerGetData,
+    async timelineEnvelope(doctorId) {
       if (!/^\d+$/.test(doctorId)) throw new Error(`Μη έγκυρος πελάτης: ${doctorId}`);
       const res = await js<S1TimelineRow[]>("api.crm.customers", "getTimeline", { trdr: Number(doctorId) });
-      // AMNT here is the document total (VAT included); the project timeline sends the net value
-      return (res.data ?? []).map((r) => rowToDocTimelineEntry(r, "TOTAL"));
+      return passEnvelope(res);
+    },
+    async timeline(doctorId) {
+      const env = await softOneProvider.doctors.timelineEnvelope(doctorId);
+      return (env.data ?? []).map((r) => rowToDocTimelineEntry(r as unknown as S1TimelineRow, "TOTAL"));
+    },
+    async searchEnvelope(q: DoctorSearch) {
+      const params: Record<string, unknown> = { page: 1, pageSize: 60 };
+      if (q.q?.trim()) params.q = q.q.trim();
+      const name = [q.lastName, q.firstName].filter((s) => s && s.trim()).join(" ");
+      if (name) params.name = name;
+      if (q.afm?.trim()) params.afm = q.afm.trim();
+      if (q.mobile?.trim()) params.mobilePhone = q.mobile.trim();
+      if (!params.q && !params.name && !params.afm && !params.mobilePhone) return passEnvelope<S1CustomerRow[]>({ success: true, data: [] });
+      const res = await js<S1CustomerRow[]>("api.crm.customers", "list", params);
+      return passEnvelope(res);
     },
     async search(q: DoctorSearch) {
       // every customer (SODTYPE 13): no isDoctor filter – his decision 2026-11-29
@@ -163,9 +184,8 @@ export const softOneProvider: DataProvider = {
       if (name) params.name = name;
       if (q.afm?.trim()) params.afm = q.afm.trim();
       if (q.mobile?.trim()) params.mobilePhone = q.mobile.trim();
-      if (!params.q && !params.name && !params.afm && !params.mobilePhone) return [];
-      const res = await js<S1CustomerRow[]>("api.crm.customers", "list", params);
-      return (res.data ?? []).map(rowToDoctor);
+      const env = await softOneProvider.doctors.searchEnvelope(q);
+      return (env.data ?? []).map((r) => rowToDoctor(r as unknown as S1CustomerRow));
     },
     findById: customerById,
     async findByIds(ids) {
@@ -209,10 +229,9 @@ export const softOneProvider: DataProvider = {
     },
     // read: the `signatures` array of api.crm.customers/getData (decided 2026-11-10)
     async getConsent(doctorId) {
-      if (!/^\d+$/.test(doctorId)) return null;
-      const res = await js<S1CustomerRow[]>("api.crm.customers", "getData", { trdr: Number(doctorId) });
-      const row = res.data?.[0];
-      return row ? rowToConsent(row) : null;
+      const env = await customerGetData(doctorId);
+      const row = env.data?.[0];
+      return row ? rowToConsent(row as unknown as S1CustomerRow) : null;
     },
   },
 
@@ -248,6 +267,17 @@ export const softOneProvider: DataProvider = {
     },
     // getData PRJC form _CRM_ key = prjc: header + VOPPOFFS (owner, 2026-11-16: "everything is there");
     // CCCMTRMARKS = MTRCOMPANY ids, names from bootstrap prjc.companies – a bootstrap failure only costs the names (#id)
+    async detailEnvelope(id) {
+      const cid = await clientId();
+      try {
+        const res = await s1.getData(cid, "PRJC", Number(id), undefined, CRM_FORM);
+        return passPayload({ success: true, ...res } as S1Envelope<Record<string, Array<Record<string, string>>>>);
+      } catch (e) {
+        if (e instanceof S1Error && /login|credentials|clientid/i.test(e.message)) redirect("/login?expired=1");
+        if (e instanceof S1Error && /no data/i.test(e.message)) return passPayload({ success: true, data: {} as Record<string, Array<Record<string, string>>> });
+        throw e;
+      }
+    },
     async detail(id) {
       const cid = await clientId();
       try {
@@ -273,12 +303,15 @@ export const softOneProvider: DataProvider = {
       const cid = await clientId();
       await s1.setData(cid, "PRJC", { PRJC: [{ PRJSTATE: Number(stateId) }] }, Number(id), CRM_FORM);
     },
+    async remove(id) {
+      if (!/^\d+$/.test(id)) throw new Error(`Μη έγκυρο project: ${id}`);
+      const cid = await clientId();
+      await s1.delData(cid, "PRJC", Number(id), CRM_FORM);
+    },
     async summariesByDoctor(doctorId, sort) {
-      const prjc = (await bootstrap()).prjc ?? {};
-      const lookups = { states: nameById(prjc.prjState), categories: nameById(prjc.prjCategory) };
-      const out: ProjectSummary[] = [];
+      const all: Record<string, unknown>[] = [];
+      let last = passEnvelope<S1ProjectRow[]>({ success: true, data: [] });
       for (let page = 1; ; page++) {
-        // sort "<field> <dir>" (e.g. "updDate desc"): SoftOne orders before paging; no sort → its default order
         const params = {
           trdr: Number(doctorId),
           page,
@@ -286,18 +319,22 @@ export const softOneProvider: DataProvider = {
           ...(sort ? { sort: sortParam(sort) } : {}),
         };
         const res = await js<S1ProjectRow[]>("api.crm.customers", "projects", params);
+        last = passEnvelope(res);
         const rows = res.data ?? [];
-        out.push(...rows.map((r) => rowToProjectSummary(r, lookups)));
-        if (rows.length === 0 || out.length >= Number(res.totalCount ?? 0)) return out;
+        all.push(...(last.data ?? []));
+        if (rows.length === 0 || all.length >= Number(res.totalCount ?? 0)) return passEnvelope({ ...res, data: all });
       }
     },
-    async timeline(projectId) {
+    async timelineEnvelope(projectId) {
       if (!/^\d+$/.test(projectId)) throw new Error(`Μη έγκυρο project: ${projectId}`);
       const res = await js<S1TimelineRow[]>("api.crm.projects", "getTimeline", { prjc: Number(projectId) });
-      // AMNT here is the net value; the customer timeline sends the total
-      return (res.data ?? []).map((r) => rowToDocTimelineEntry(r, "NET"));
+      return passEnvelope(res);
     },
-    async search(params: TimelineSearchQuery) {
+    async timeline(projectId) {
+      const env = await softOneProvider.projects.timelineEnvelope(projectId);
+      return (env.data ?? []).map((r) => rowToDocTimelineEntry(r as unknown as S1TimelineRow, "NET"));
+    },
+    async searchEnvelope(params: TimelineSearchQuery) {
       const body: Record<string, unknown> = {
         page: params.page ?? 1,
         pageSize: params.pageSize ?? 30,
@@ -309,13 +346,18 @@ export const softOneProvider: DataProvider = {
       if (params.dateTo?.trim()) body.dateTo = params.dateTo.trim();
       if (params.findoc !== undefined) body.findoc = params.findoc;
       if (params.unit) body.unit = params.unit;
+      if (params.id !== undefined) body.id = params.id;
       const res = await js<S1TimelineSearchRow[]>("api.crm.projects", "search", body);
-      const rows = (res.data ?? []).map(rowToTimelineSearchHit);
+      return passEnvelope(res);
+    },
+    async search(params: TimelineSearchQuery) {
+      const env = await softOneProvider.projects.searchEnvelope(params);
+      const rows = (env.data ?? []).map((r) => rowToTimelineSearchHit(r as unknown as S1TimelineSearchRow));
       return {
         rows,
-        page: Number(res.page ?? params.page ?? 1),
-        pageSize: Number(res.pageSize ?? params.pageSize ?? 30),
-        totalCount: Number(res.totalCount ?? rows.length),
+        page: Number(env.page ?? params.page ?? 1),
+        pageSize: Number(env.pageSize ?? params.pageSize ?? 30),
+        totalCount: Number(env.totalCount ?? rows.length),
       };
     },
     listByUser: todo("projects.listByUser"),
@@ -336,8 +378,11 @@ export const softOneProvider: DataProvider = {
     async listByDoctor(doctorId, sort) {
       const params = { trdr: Number(doctorId), page: 1, pageSize: 200, ...(sort ? { sort: sortParam(sort) } : {}) };
       const res = await js<S1OfferRow[]>("api.crm.offers", "list", params);
-      const offers = (res.data ?? []).map(rowToOffer);
-      return sort ? offers : offers.sort((a, b) => b.date.localeCompare(a.date));
+      if (sort) return passEnvelope(res);
+      const data = [...(res.data ?? [])].sort((a, b) =>
+        String(b.trnDate ?? b.insDate ?? "").localeCompare(String(a.trnDate ?? a.insDate ?? "")),
+      );
+      return passEnvelope({ ...res, data });
     },
     async createForProject(o, salesmanId) {
       const cid = await clientId();
@@ -352,22 +397,22 @@ export const softOneProvider: DataProvider = {
     },
     async listByProject(projectId) {
       const res = await js<S1OfferRow[]>("api.crm.offers", "list", { cccproject: Number(projectId), series: offerSeries(), page: 1, pageSize: 50 });
-      return (res.data ?? []).map(rowToOffer).sort((a, b) => b.version - a.version);
+      return passEnvelope(res);
     },
     async listByRequester(userId) {
       const res = await js<S1OfferRow[]>("api.crm.offers", "list", { cccrequestedby: Number(userId), series: offerSeries(), page: 1, pageSize: 200 });
-      return (res.data ?? []).map(rowToOffer);
+      return passEnvelope(res);
     },
     async listAll() {
       const res = await js<S1OfferRow[]>("api.crm.offers", "list", { series: offerSeries(), page: 1, pageSize: 500 });
-      return (res.data ?? []).map(rowToOffer);
+      return passEnvelope(res);
     },
     async findById(id) {
       try {
         const res = await js<S1OfferRow[]>("api.crm.offers", "getData", { findoc: Number(id) });
-        return res.data?.[0] ? rowToOffer(res.data[0]) : null;
+        return passEnvelope(res);
       } catch (e) {
-        if (e instanceof S1Error && /no data/i.test(e.message)) return null;
+        if (e instanceof S1Error && /no data/i.test(e.message)) return passEnvelope({ success: true, data: [] });
         throw e;
       }
     },
@@ -393,32 +438,42 @@ export const softOneProvider: DataProvider = {
     },
     // with trdr and no prsn: every salesperson's items for the customer (his decision 2026-11-19), plus the customer's
     // projects as a top-level `projects` array – the picker for a new Εκκρεμότητα.
+    async pendingsEnvelope(doctorId) {
+      const res = await js<S1PendingRow[]>("api.crm.actions", "getPendings", { trdr: Number(doctorId), actStatus: TASK_STATUSES });
+      return passJsResponse(res as unknown as Record<string, unknown>);
+    },
     async pendingsByDoctor(doctorId) {
       const prsn = await sessionPrsn();
-      const [res, boot] = await Promise.all([
-        js<S1PendingRow[]>("api.crm.actions", "getPendings", { trdr: Number(doctorId), actStatus: TASK_STATUSES }),
-        bootstrap(),
-      ]);
+      const [raw, boot] = await Promise.all([softOneProvider.tasks.pendingsEnvelope(doctorId), bootstrap()]);
+      const res = raw as S1Envelope<S1PendingRow[]>;
       const lookups = { states: nameById(boot.prjc?.prjState), categories: nameById(boot.prjc?.prjCategory) };
-      const projectRows = (res as { projects?: S1ProjectRow[] }).projects ?? [];
+      const projectRows = (raw as { projects?: S1ProjectRow[] }).projects ?? [];
       return {
         tasks: (res.data ?? []).map((r) => rowToTask(r, doctorId, prsn, pendingSeries())).filter((t): t is Task => !!t),
         projects: projectRows.map((r) => rowToProjectSummary(r, lookups)),
       };
     },
     // without trdr: the logged-in salesperson's open items across customers, dated up to `toDate` («Η μέρα μου»)
-    async listByUser(userId, toDate): Promise<Task[]> {
+    async listByUserEnvelope(userId, toDate) {
       const prsn = await sessionPrsn();
       const res = await js<S1PendingRow[]>("api.crm.actions", "getPendings", { prsn: Number(prsn), actStatus: OPEN_STATUSES, ...(toDate ? { toDate } : {}) });
-      return (res.data ?? []).map((r) => rowToTask(r, "", userId, pendingSeries())).filter((t): t is Task => !!t);
+      return passEnvelope(res);
+    },
+    async listByUser(userId, toDate): Promise<Task[]> {
+      const env = await softOneProvider.tasks.listByUserEnvelope(userId, toDate);
+      return (env.data ?? []).map((r) => rowToTask(r as unknown as S1PendingRow, "", userId, pendingSeries())).filter((t): t is Task => !!t);
     },
     // getPendings {prsn: "59,450", fromDate, finalDate} (script read 2026-12-14): prsn is an IN list; fromDate / finalDate
     // bound DUEDATE on tasks (series 3000) and FROMDATE's day on the rest, both inclusive. Not toDate: on calls / emails /
     // meetings it matches that one day only.
-    async listForCalendar(prsns, fromDate, toDate) {
+    async listForCalendarEnvelope(prsns, fromDate, toDate) {
       if (!prsns.length || prsns.some((p) => !/^\d+$/.test(p))) throw new Error(`Μη έγκυροι πωλητές: ${prsns.join(",")}`);
       const res = await js<S1PendingRow[]>("api.crm.actions", "getPendings", { prsn: prsns.join(","), actStatus: TASK_STATUSES, fromDate, finalDate: toDate });
-      return (res.data ?? []).map((r) => rowToTask(r, "", prsns[0], pendingSeries())).filter((t): t is Task => !!t);
+      return passEnvelope(res);
+    },
+    async listForCalendar(prsns, fromDate, toDate) {
+      const env = await softOneProvider.tasks.listForCalendarEnvelope(prsns, fromDate, toDate);
+      return (env.data ?? []).map((r) => rowToTask(r as unknown as S1PendingRow, "", prsns[0], pendingSeries())).filter((t): t is Task => !!t);
     },
     async create(t) {
       const cid = await clientId();
@@ -457,19 +512,27 @@ export const softOneProvider: DataProvider = {
       const res = await s1.setData(cid, "SOCALL", callLogToSetData(c, prsn, nextActionSeries.CALL()));
       return { id: String(res.id) };
     },
-    async timeline(soaction) {
+    async timelineEnvelope(soaction) {
       if (!/^\d+$/.test(soaction)) throw new Error(`Μη έγκυρη ενέργεια: ${soaction}`);
       const res = await js<S1TimelineRow[]>("api.crm.actions", "getTimeline", { soaction: Number(soaction) });
-      return (res.data ?? []).map(rowToTimelineEntry);
+      return passEnvelope(res);
+    },
+    async timeline(soaction) {
+      const env = await softOneProvider.tasks.timelineEnvelope(soaction);
+      return (env.data ?? []).map((r) => rowToTimelineEntry(r as unknown as S1TimelineRow));
     },
   },
   // Άφιξη / Αναχώρηση = SOMEETING series 2001 (decided 2026-11-10): FROMDATE on arrival, FINALDATE on departure.
   checkIns: {
-    async openForUser(userId, doctorId): Promise<CheckIn | null> {
+    async pendingArrivalsEnvelope(_userId, doctorId) {
       const prsn = await sessionPrsn();
       const res = await js<S1PendingArrivalRow[]>("api.crm.actions", "getPendingArrivals", { trdr: Number(doctorId), prsn: Number(prsn) });
-      const row = res.data?.[0];
-      return row ? rowToCheckIn(row, userId, doctorId) : null;
+      return passEnvelope(res);
+    },
+    async openForUser(userId, doctorId): Promise<CheckIn | null> {
+      const env = await softOneProvider.checkIns.pendingArrivalsEnvelope(userId, doctorId);
+      const row = env.data?.[0];
+      return row ? rowToCheckIn(row as unknown as S1PendingArrivalRow, userId, doctorId) : null;
     },
     async create(c) {
       const cid = await clientId();
@@ -486,16 +549,30 @@ export const softOneProvider: DataProvider = {
     list: todo("checkIns.list"),
   },
   stats: {
-    async listProducts(term) {
+    async listProductsEnvelope(term) {
       const res = await js<S1ProductRow[]>("api.crm.products", "list", { q: term?.trim() || undefined, page: 1, pageSize: 200 });
-      return (res.data ?? []).map(rowToProduct);
+      return passEnvelope(res);
+    },
+    async listProducts(term) {
+      const env = await softOneProvider.stats.listProductsEnvelope(term);
+      return (env.data ?? []).map((r) => rowToProduct(r as unknown as S1ProductRow));
+    },
+    async listHospitalsEnvelope(term) {
+      const res = await js<S1HospitalRow[]>("api.crm", "hospitals", term?.trim() ? { q: term.trim() } : {});
+      return passEnvelope(res);
     },
     // hospitals master: api.crm/hospitals → TRDR rows of the hospital category { trdr, code, name, isActive? }
     async listHospitals(term) {
-      const res = await js<S1HospitalRow[]>("api.crm", "hospitals", term?.trim() ? { q: term.trim() } : {});
-      return (res.data ?? []).filter((h) => String(h.isActive ?? "1") !== "0").map(rowToHospital);
+      const env = await softOneProvider.stats.listHospitalsEnvelope(term);
+      return (env.data ?? [])
+        .filter((h) => String((h as unknown as S1HospitalRow).isActive ?? "1") !== "0")
+        .map((r) => rowToHospital(r as unknown as S1HospitalRow));
     },
     // api.crm/bootstrap → machine: { categories, marks, models } (owner, 2026-11-11)
+    async machineCatalogEnvelope() {
+      const b = await bootstrap();
+      return passJsResponse({ success: true, machine: b.machine ?? {} });
+    },
     async machineCatalog() {
       const m = (await bootstrap()).machine ?? {};
       return { categories: toRefs(m.categories), marks: toRefs(m.marks), models: toRefs(m.models) };
@@ -511,6 +588,10 @@ export const softOneProvider: DataProvider = {
     async createProjectCompany(name) {
       return createBootstrapRef("setMtrCompanies", { name });
     },
+    async salespeopleEnvelope() {
+      const b = await bootstrap();
+      return passJsResponse({ success: true, prsns: b.prsns ?? [] });
+    },
     async salespeople() {
       const rows = (await bootstrap()).prsns ?? [];
       return rows
@@ -518,19 +599,28 @@ export const softOneProvider: DataProvider = {
         .map((r) => ({ id: String(r.prsn), code: r.code ?? "", name: [r.name, r.name2].filter(Boolean).join(" ") || `#${r.prsn}` }))
         .sort((a, b) => a.name.localeCompare(b.name, "el"));
     },
+  async projectLookupsEnvelope() {
+      const b = await bootstrap();
+      return passJsResponse({ success: true, prjc: b.prjc ?? {} });
+    },
     // selectable (isActive = selectable in SoftOne) project states / categories for the «Νέο Project» form
     async projectLookups() {
       const prjc = (await bootstrap()).prjc ?? {};
       return { states: toRefs(prjc.prjState, true), categories: toRefs(prjc.prjCategory, true), companies: toRefs(prjc.companies) };
     },
-    async searchProducts(q, limit) {
+    async searchProductsEnvelope(q, limit) {
       const res = await js<S1ProductRow[]>("api.crm.products", "list", { q: q.trim(), page: 1, pageSize: limit });
-      const items = (res.data ?? []).map((r) => {
-        if (r.mtrl === undefined || r.mtrl === null || r.mtrl === "") throw new Error(`api.crm.products: row without mtrl: ${JSON.stringify(r).slice(0, 200)}`);
-        const price = Number(r.floorPrice ?? r.pricew ?? 0);
-        return { mtrl: String(r.mtrl), code: r.code ?? "", name: r.name ?? "", price: Number.isFinite(price) ? price : 0 };
+      return passEnvelope(res);
+    },
+    async searchProducts(q, limit) {
+      const env = await softOneProvider.stats.searchProductsEnvelope(q, limit);
+      const items = (env.data ?? []).map((r) => {
+        const row = r as unknown as S1ProductRow;
+        if (row.mtrl === undefined || row.mtrl === null || row.mtrl === "") throw new Error(`api.crm.products: row without mtrl: ${JSON.stringify(r).slice(0, 200)}`);
+        const price = Number(row.floorPrice ?? row.pricew ?? 0);
+        return { mtrl: String(row.mtrl), code: row.code ?? "", name: row.name ?? "", price: Number.isFinite(price) ? price : 0 };
       });
-      return { total: Number(res.totalCount ?? items.length), items };
+      return { total: Number(env.totalCount ?? items.length), items };
     },
     async findProduct(code) {
       const res = await js<S1ProductRow[]>("api.crm.products", "list", { code, page: 1, pageSize: 5 });
@@ -541,6 +631,10 @@ export const softOneProvider: DataProvider = {
     target: todo("stats.target"),
     turnover: todo("stats.turnover"),
     // api.crm/dashboard (owner, 2026-11-12): appointments 2003, follow-ups 3001, overdue 3000, pending offers 7015
+    async dailyReportEnvelope(userId, range) {
+      const res = (await js<never>("api.crm", "dashboard", { prsn: Number(userId), fromDate: range.from, finalDate: range.to })) as unknown as Record<string, unknown>;
+      return passJsResponse(res);
+    },
     async dailyReport(userId, range) {
       const res = (await js<never>("api.crm", "dashboard", { prsn: Number(userId), fromDate: range.from, finalDate: range.to })) as unknown as S1DashboardResponse;
       return dashboardToReport(res);
