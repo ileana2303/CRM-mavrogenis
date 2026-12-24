@@ -13,9 +13,18 @@ export const metadata = { title: el.projects.newTitle };
  * «Νέο Project» → PRJC in SoftOne (NAME, TRDR, PRJCATEGORY, PRJSTATE, CCCMTRMARKS, REMARKS, SALESMAN = logged-in PRSN).
  * Offer lines / «Αίτημα Προσφοράς» come with the offer step (SALDOC 7015), not here.
  */
-export default async function NewProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function NewProjectPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ then?: string }>;
+}) {
   const { id } = await params;
-  if (SOON.projectCreate) return <ComingSoon title={metadata.title} backHref={`/customers/${id}`} />;
+  const { then } = await searchParams;
+  const thenOffer = then === "offer";
+  const cancelHref = thenOffer ? `/customers/${id}/offers` : `/customers/${id}/projects`;
+  if (SOON.projectCreate) return <ComingSoon title={metadata.title} backHref={cancelHref} />;
   const [doctor, lookups] = await Promise.all([getDoctor(id), projectLookups()]);
   if (!doctor) notFound();
 
@@ -26,7 +35,8 @@ export default async function NewProjectPage({ params }: { params: Promise<{ id:
       lookups={lookups}
       action={createS1ProjectAction}
       title={el.projects.newTitle}
-      cancelHref={`/customers/${id}/projects`}
+      cancelHref={cancelHref}
+      thenOffer={thenOffer}
     />
   );
 }

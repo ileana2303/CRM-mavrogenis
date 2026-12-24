@@ -26,6 +26,7 @@ export function ProjectForm({
   action,
   title,
   cancelHref,
+  thenOffer,
 }: {
   doctorId: string;
   doctorName: string;
@@ -34,10 +35,13 @@ export function ProjectForm({
   action: (fd: FormData) => Promise<ActionResult>;
   title: string;
   cancelHref: string;
+  /** «Νέο project (και μετά η προσφορά)» from the offers list – after save, open offer on this project */
+  thenOffer?: boolean;
 }) {
   return (
     <ActionForm action={action} className="flex flex-col gap-4">
       <input type="hidden" name="doctorId" value={doctorId} />
+      {thenOffer && <input type="hidden" name="then" value="offer" />}
       {project && <input type="hidden" name="projectId" value={project.id} />}
       <BackLink href={cancelHref} />
       <PageTitle

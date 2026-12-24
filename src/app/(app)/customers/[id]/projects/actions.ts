@@ -168,14 +168,17 @@ export async function createS1ProjectAction(fd: FormData): Promise<ActionResult>
   try {
     // one `markId` per picked brand (MarkPicker); ids only, no duplicates
     const markIds = [...new Set(fd.getAll("markId").map(String).filter((v) => /^\d+$/.test(v)))];
-    await createProjectForDoctor({ doctorId, title, categoryId, stateId, notes: str(fd, "notes"), markIds }, user);
+    const { id: projectId } = await createProjectForDoctor({ doctorId, title, categoryId, stateId, notes: str(fd, "notes"), markIds }, user);
+    revalidatePath(`/customers/${doctorId}`);
+    revalidatePath(`/customers/${doctorId}/projects`);
+    revalidatePath(`/customers/${doctorId}/projects/${projectId}`);
+    if (str(fd, "then") === "offer") redirect(`/customers/${doctorId}/projects/${projectId}/offers/new`);
+    redirect(`/customers/${doctorId}/projects?saved=1`);
   } catch (e) {
+    unstable_rethrow(e);
     console.error("[projects] create failed", e);
     return { error: e instanceof Error ? e.message : String(e) };
   }
-  revalidatePath(`/customers/${doctorId}`);
-  revalidatePath(`/customers/${doctorId}/projects`);
-  redirect(`/customers/${doctorId}/projects?saved=1`);
 }
 
 /** «Επεξεργασία project»: the changed fields only (compared with SoftOne's current header). */

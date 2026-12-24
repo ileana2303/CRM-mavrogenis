@@ -57,7 +57,7 @@ export function NewOfferButton({ doctorId, projects }: { doctorId: string; proje
         </div>
         <div className="border-t border-[var(--line)] px-3 py-2">
           <Link
-            href={`/customers/${doctorId}/projects/new`}
+            href={`/customers/${doctorId}/projects/new?then=offer`}
             className="flex min-h-12 items-center gap-3 rounded-xl px-2 font-semibold text-brand-700 hover:bg-brand-50"
           >
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-700">
