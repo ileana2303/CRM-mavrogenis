@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/server/auth/session";
-import { logHttpOutbound } from "@/server/lib/http-debug";
-
 export const dynamic = "force-dynamic";
 
 /** what Swagger puts in an example body when nobody typed a clientID */
@@ -55,7 +53,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ path?: 
   const charset = /charset=([\w-]+)/i.exec(res.headers.get("content-type") ?? "")?.[1] ?? "utf-8";
   const text = new TextDecoder(charset).decode(await res.arrayBuffer());
   const ms = performance.now() - t0;
-  logHttpOutbound(`docs try-it ${sub || "service"}`, url, parsed ?? body.slice(0, 500), { status: res.status, bodyText: text }, ms);
   return new NextResponse(text, {
     status: res.status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-SoftOne-Ms": String(Math.round(ms)) },

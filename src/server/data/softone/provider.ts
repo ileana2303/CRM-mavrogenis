@@ -84,12 +84,11 @@ async function customerById(id: string): Promise<Doctor | null> {
 type S1MasterRow = { id: string | number; code?: string; name?: string; isActive?: string | number; mark?: string | number; markId?: string | number };
 /**
  * api.crm/set… {name, …} → { success, id, code?, name, existing? }: adds to a bootstrap list; an existing name
- * (case-insensitive) is returned, not duplicated. Clears the bootstrap cache so the entry shows in every list at once.
+ * (case-insensitive) is returned, not duplicated.
  */
 async function createBootstrapRef(fn: string, params: Record<string, unknown>): Promise<{ ref: MachineRef; existing: boolean }> {
   const res = (await js<never>("api.crm", fn, params)) as unknown as { id?: number | string; code?: string; name?: string; existing?: boolean };
   if (res.id === undefined || res.id === null || res.id === "") throw new Error(`api.crm/${fn}: no id in the answer: ${JSON.stringify(res).slice(0, 200)}`);
-  bootstrapCache = null;
   return { ref: { id: String(res.id), code: String(res.code ?? res.id), name: res.name ?? String(params.name ?? "") }, existing: !!res.existing };
 }
 
@@ -105,8 +104,7 @@ const toRefs = (rows: S1MasterRow[] | undefined, keepOrder = false): MachineRef[
     })
     .sort((a, b) => (keepOrder ? 0 : a.name.localeCompare(b.name, "el")));
 
-// master data is the same for every user → short in-memory cache
-// api.crm/bootstrap: the master lists (machine catalog, project states / categories, …), cached 5 min
+// api.crm/bootstrap: master lists (machine catalog, project states / categories, …)
 type S1Bootstrap = {
   machine?: { categories?: S1MasterRow[]; marks?: S1MasterRow[]; models?: S1MasterRow[] };
   /** companies = MTRCOMPANY, the brands a project offers (PRJC.CCCMTRMARKS), owner 2026-12-14 */
@@ -114,13 +112,8 @@ type S1Bootstrap = {
   /** salespeople for ACTPRSN (owner, 2026-11-23): { prsn, code, name (first), name2 (surname) } */
   prsns?: Array<{ prsn: string | number; code?: string; name?: string; name2?: string }>;
 };
-let bootstrapCache: { at: number; data: S1Bootstrap } | null = null;
-const CATALOG_TTL = 5 * 60_000;
 async function bootstrap(): Promise<S1Bootstrap> {
-  if (bootstrapCache && Date.now() - bootstrapCache.at < CATALOG_TTL) return bootstrapCache.data;
-  const data = (await js<never>("api.crm", "bootstrap", {})) as unknown as S1Bootstrap;
-  bootstrapCache = { at: Date.now(), data };
-  return data;
+  return (await js<never>("api.crm", "bootstrap", {})) as unknown as S1Bootstrap;
 }
 /** id → name for every row, inactive included: an old project may still point at a retired state */
 const nameById = (rows: S1MasterRow[] | undefined) => new Map((rows ?? []).map((r) => [String(r.id), r.name ?? ""]));

@@ -1,69 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { useCustomerSearchQuery } from "@/hooks/queries/customers";
 import { TYPED_REQUEST_DEBOUNCE_MS } from "@/lib/constants";
 import { el } from "@/lib/i18n/el";
 import { Icon } from "./icons";
-import { CUSTOMER_SEARCH_CACHE_KEY } from "@/lib/customer-list-nav";
 import { InputClearButton } from "./input-clear";
 import { OpenCustomerLink } from "./open-customer-link";
-
-interface Row {
-  id: string;
-  name: string;
-  mobile: string;
-  address: string;
-  afm: string;
-}
 
 /**
  * One search box that queries /api/customers/search while the user types (debounced).
  * Enter still submits to /customers/results for a full page / deep link.
  */
-/** last answer, kept per tab so returning with ?q= shows it instantly instead of asking SoftOne again */
-function readCache(): { q: string; rows: Row[] } | null {
-  try {
-    const raw = sessionStorage.getItem(CUSTOMER_SEARCH_CACHE_KEY);
-    return raw ? (JSON.parse(raw) as { q: string; rows: Row[] }) : null;
-  } catch {
-    return null;
-  }
-}
-function writeCache(q: string, rows: Row[]) {
-  try {
-    sessionStorage.setItem(CUSTOMER_SEARCH_CACHE_KEY, JSON.stringify({ q, rows }));
-  } catch {
-    /* private mode etc. */
-  }
-}
-
 export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
   const [q, setQ] = useState(initialQ);
   const [debouncedQ, setDebouncedQ] = useState(initialQ.trim());
-  const seq = useRef(0);
-  // term whose answer is already on screen (from the cache) – no request for it
-  const served = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!initialQ.trim()) {
-      try {
-        sessionStorage.removeItem(CUSTOMER_SEARCH_CACHE_KEY);
-      } catch {
-        /* ignore */
-      }
-    }
-  }, [initialQ]);
-
-  useEffect(() => {
-    const term = initialQ.trim();
-    if (term.length < 2) return;
-    const cached = readCache();
-    if (cached && cached.q === term) {
-      served.current = term;
-    }
-  }, [initialQ]);
 
   // keep ?q= in the URL for refresh / share while searching; cleared when opening a customer (see OpenCustomerLink)
   useEffect(() => {
@@ -77,25 +29,12 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
     return () => clearTimeout(t);
   }, [q]);
 
-  const searchEnabled = debouncedQ.length >= 2 && served.current !== debouncedQ;
-  const { data: queryRows, isFetching, error: queryError } = useCustomerSearchQuery(debouncedQ, searchEnabled);
-
-  const rows = useMemo(() => {
-    if (debouncedQ.length < 2) return null;
-    const cached = readCache();
-    if (served.current === debouncedQ && cached?.q === debouncedQ) return cached.rows;
-    return queryRows ?? null;
-  }, [debouncedQ, queryRows]);
-
-  useEffect(() => {
-    if (debouncedQ.length >= 2 && queryRows && served.current !== debouncedQ) {
-      served.current = debouncedQ;
-      writeCache(debouncedQ, queryRows);
-    }
-  }, [debouncedQ, queryRows]);
+  const searchEnabled = debouncedQ.length >= 2;
+  const { data: rows, isFetching, error: queryError } = useCustomerSearchQuery(debouncedQ, searchEnabled);
 
   const busy = isFetching;
   const error = queryError ? (queryError instanceof Error ? queryError.message : String(queryError)) : null;
+  const displayRows = debouncedQ.length >= 2 ? (rows ?? null) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -127,7 +66,7 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
         </div>
       )}
 
-      {rows && !error && rows.length === 0 && !busy && (
+      {displayRows && !error && displayRows.length === 0 && !busy && (
         <div className="card p-4">
           <p className="text-sm text-[var(--muted)] py-4 text-center">{el.customer.noResults}</p>
           <div className="flex justify-center">
@@ -138,9 +77,9 @@ export function CustomerSearch({ initialQ = "" }: { initialQ?: string }) {
         </div>
       )}
 
-      {rows && rows.length > 0 && (
+      {displayRows && displayRows.length > 0 && (
         <ul className="grid gap-3 md:grid-cols-2">
-          {rows.map((d) => (
+          {displayRows.map((d) => (
             <li key={d.id} className="card p-4 flex flex-col gap-2">
               <div>
                 <OpenCustomerLink href={`/customers/${d.id}`} className="font-semibold text-brand-800 hover:underline">

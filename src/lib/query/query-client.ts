@@ -5,7 +5,9 @@ function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 30_000,
+        staleTime: 0,
+        gcTime: 0,
+        refetchOnMount: "always",
         retry: (failureCount, error) => {
           if (error instanceof ApiError && (error.status === 401 || error.status === 422)) return false;
           return failureCount < 2;
