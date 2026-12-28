@@ -107,9 +107,9 @@ export function createOfferForProject(input: NewS1Offer, user: Session) {
 }
 
 /** SoftOne's prices / VAT / totals for an offer draft (calculate – nothing saved). */
-export function calculateOfferForProject(input: NewS1Offer, user: Session) {
+export function calculateOfferForProject(input: NewS1Offer, user: Session, findoc?: string, headerTemplateFindoc?: string) {
   if (!user.s1Prsn) throw new Error("Η σύνδεση δεν έχει PRSN πωλητή· αποσυνδεθείτε και συνδεθείτε ξανά.");
-  return db().offers.calculateForProject(input, user.s1Prsn);
+  return db().offers.calculateForProject(input, user.s1Prsn, findoc, headerTemplateFindoc);
 }
 
 export function searchProducts(q: string, limit = 20) {

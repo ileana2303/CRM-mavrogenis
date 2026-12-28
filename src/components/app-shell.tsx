@@ -13,7 +13,9 @@ import { UserMenu } from "./user-menu";
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={`leading-tight font-extrabold tracking-tight text-brand-700 ${compact ? "text-base" : "text-2xl"}`}>
+    <div
+      className={`leading-tight font-extrabold tracking-tight text-brand-700 ${compact ? "text-base" : "text-2xl"}`}
+    >
       <span className="block">{el.app.brand1}</span>
       <span className="block text-accent-600">{el.app.brand2}</span>
     </div>
@@ -37,10 +39,25 @@ function remember(collapsed: boolean) {
  * Default: collapsed below 1024px (iPad Air 11" portrait), expanded from 1024px (iPad Air 13").
  * The choice is remembered per device in a cookie (server-rendered) – `initialCollapsed` comes from it.
  */
-export function AppShell({ session, initialCollapsed, lastDoctorId, children }: { session: Session; initialCollapsed: boolean | null; lastDoctorId?: string | null; children: ReactNode }) {
+export function AppShell({
+  session,
+  initialCollapsed,
+  lastDoctorId,
+  children,
+}: {
+  session: Session;
+  initialCollapsed: boolean | null;
+  lastDoctorId?: string | null;
+  children: ReactNode;
+}) {
   const roleLabel = el.enums.role[session.role];
   const [collapsed, setCollapsed] = useState(initialCollapsed ?? false);
-  const today = new Date().toLocaleDateString("el-GR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const today = new Date().toLocaleDateString("el-GR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   // no cookie yet: take the old localStorage choice (one-time migration) or the screen-width default
   useEffect(() => {
@@ -48,7 +65,8 @@ export function AppShell({ session, initialCollapsed, lastDoctorId, children }: 
     let next = window.innerWidth < 1024;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === "collapsed" || saved === "expanded") next = saved === "collapsed";
+      if (saved === "collapsed" || saved === "expanded")
+        next = saved === "collapsed";
     } catch {
       /* ignore */
     }
@@ -63,10 +81,16 @@ export function AppShell({ session, initialCollapsed, lastDoctorId, children }: 
   };
 
   return (
-    <div className={`min-h-dvh md:grid transition-[grid-template-columns] duration-200 ${collapsed ? "md:grid-cols-[88px_1fr]" : "md:grid-cols-[240px_1fr]"}`}>
-      <aside className={`hidden md:flex flex-col gap-5 glass border-y-0 border-l-0 border-r border-r-white/70 sticky top-0 h-dvh overflow-x-hidden ${collapsed ? "items-center px-2 py-5" : "p-5"}`}>
+    <div
+      className={`min-h-dvh md:grid transition-[grid-template-columns] duration-200 ${collapsed ? "md:grid-cols-[88px_1fr]" : "md:grid-cols-[240px_1fr]"}`}
+    >
+      <aside
+        className={`hidden md:flex flex-col gap-5 glass border-y-0 border-l-0 border-r border-r-white/70 sticky top-0 h-dvh overflow-x-hidden ${collapsed ? "items-center px-2 py-5" : "p-5"}`}
+      >
         {/* same header height in both states so the menu never moves */}
-        <div className={`flex items-center h-11 w-full ${collapsed ? "justify-center" : "justify-end"}`}>
+        <div
+          className={`flex items-center h-11 w-full ${collapsed ? "justify-center" : "justify-end"}`}
+        >
           <button
             type="button"
             onClick={toggle}
@@ -75,12 +99,20 @@ export function AppShell({ session, initialCollapsed, lastDoctorId, children }: 
             title={collapsed ? el.app.expandMenu : el.app.collapseMenu}
             className="btn-ghost min-h-11 min-w-11 px-0 text-brand-700"
           >
-            {collapsed ? <Icon.chevronsRight size={20} /> : <Icon.chevronsLeft size={20} />}
+            {collapsed ? (
+              <Icon.chevronsRight size={20} />
+            ) : (
+              <Icon.chevronsLeft size={20} />
+            )}
           </button>
         </div>
 
-        <NavLinks role={session.role} variant="side" compact={collapsed} lastDoctorId={lastDoctorId} />
-
+        <NavLinks
+          role={session.role}
+          variant="side"
+          compact={collapsed}
+          lastDoctorId={lastDoctorId}
+        />
       </aside>
 
       <div className="flex flex-col min-h-dvh min-w-0">
@@ -92,14 +124,22 @@ export function AppShell({ session, initialCollapsed, lastDoctorId, children }: 
 
         {/* tablet/desktop top bar: fixed height in both sidebar states */}
         <header className="hidden md:flex sticky top-0 z-20 glass border-x-0 border-t-0 px-6 h-16 items-center justify-between text-sm">
-          <span className="text-[var(--muted)] capitalize truncate">{today}</span>
+          <span className="text-[var(--muted)] capitalize truncate">
+            {today}
+          </span>
           <UserMenu name={session.fullName} role={roleLabel} />
         </header>
 
-        <main className="flex-1 px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6 max-w-6xl w-full mx-auto pb-24 md:pb-8">{children}</main>
+        <main className="flex-1 px-4 py-4 md:px-6 md:py-5 lg:px-4 lg:py-4 max-w-8xl w-full mx-auto pb-24 md:pb-8">
+          {children}
+        </main>
 
         <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 glass border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)]">
-          <NavLinks role={session.role} variant="bottom" lastDoctorId={lastDoctorId} />
+          <NavLinks
+            role={session.role}
+            variant="bottom"
+            lastDoctorId={lastDoctorId}
+          />
         </nav>
       </div>
       <PwaRegister />

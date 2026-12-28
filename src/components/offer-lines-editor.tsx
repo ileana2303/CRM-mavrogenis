@@ -11,6 +11,7 @@ import type { OfferCalc, ProductHit } from "@/server/domain/types";
 import { apiGet, apiPost } from "@/lib/api/http";
 import { offerApiPath } from "@/hooks/mutations/projects";
 import { appToast } from "@/lib/toast";
+import type { OfferClipboardLine } from "@/lib/offer-clipboard";
 
 /**
  * `price`: `manual` = typed (sent as PRICE), else SoftOne's. `by`: what drives the line – discount % (DISC1PRC),
@@ -28,6 +29,8 @@ type Line = {
   by: "discount" | "discountValue" | "value";
   /** added with «+ Προσθήκη είδους» → the product modal opens at once */
   auto?: boolean;
+  /** Net lineval from copied offer — preferred for new-offer calculate (no findoc). */
+  sourceLineval?: number;
 };
 
 /** What the form around the lines needs: the save gate, the leave question and the totals bar. */
@@ -45,9 +48,129 @@ export type OfferLinesStatus = {
 /** Greek-typed field → number ("4.714,29" → 4714.29); empty / unreadable = 0 */
 const num = (v: string) => parseGr(v) ?? 0;
 /** decimals each field shows (Greek format: "4.714,286", "4,2424", "4.514,29") */
-const DECIMALS = { qty: 3, price: 6, discount: 4, discountValue: 2, value: 2 } as const;
+const DECIMALS = {
+  qty: 3,
+  price: 6,
+  discount: 4,
+  discountValue: 2,
+  value: 2,
+} as const;
 type NumField = keyof typeof DECIMALS;
-const blank = (key: number): Line => ({ key, product: null, qty: "1", price: "", manual: false, discount: "", discountValue: "", value: "", by: "discount" });
+const blank = (key: number): Line => ({
+  key,
+  product: null,
+  qty: "1",
+  price: "",
+  manual: false,
+  discount: "",
+  discountValue: "",
+  value: "",
+  by: "discount",
+});
+
+/** Round net line value for LINEVAL payloads (SoftOne expects 2 dp on money). */
+const roundNet = (n: number) => Math.round(n * 100) / 100;
+
+/** Net document line value for manual pricing (paste / typed unit price + discount drivers). */
+function manualNetLineValue(l: Line): number {
+  if (l.sourceLineval != null && l.sourceLineval > 0) return l.sourceLineval;
+  const qty = num(l.qty);
+  const price = num(l.price);
+  if (l.by === "value" && l.value.trim() !== "") return num(l.value);
+  if (l.by === "discount" && l.discount.trim() !== "")
+    return roundNet(qty * price * (1 - num(l.discount) / 100));
+  if (l.by === "discountValue" && l.discountValue.trim() !== "")
+    return roundNet(qty * price - num(l.discountValue));
+  return roundNet(qty * price);
+}
+
+/**
+ * Lines sent to calculate / save. New SALDOC (no findoc) often rejects PRICE+DISC1PRC on calculate; drive net via LINEVAL instead.
+ * With findoc (edit) SoftOne accepts the typed PRICE plus one discount driver on the existing document.
+ */
+function lineToApiPayload(
+  l: Line,
+  offerId?: string,
+): {
+  mtrl: string;
+  qty: number;
+  price: number | null;
+  discountPct: number | null;
+  discountValue: number | null;
+  lineValue: number | null;
+} {
+  const mtrl = l.product!.mtrl;
+  const qty = num(l.qty);
+  if (offerId) {
+    return {
+      mtrl,
+      qty,
+      price: l.manual ? num(l.price) : null,
+      discountPct:
+        l.by === "discount" && l.discount.trim() !== ""
+          ? num(l.discount)
+          : null,
+      discountValue:
+        l.by === "discountValue" && l.discountValue.trim() !== ""
+          ? num(l.discountValue)
+          : null,
+      lineValue:
+        l.by === "value" && l.value.trim() !== "" ? num(l.value) : null,
+    };
+  }
+  if (l.manual) {
+    return {
+      mtrl,
+      qty,
+      price: null,
+      discountPct: null,
+      discountValue: null,
+      lineValue: manualNetLineValue(l),
+    };
+  }
+  return {
+    mtrl,
+    qty,
+    price: null,
+    discountPct: null,
+    discountValue: null,
+    lineValue: null,
+  };
+}
+
+function linesFromClipboard(seed: OfferClipboardLine[]): Line[] {
+  return seed.map((l, i) => ({
+    key: i,
+    product: { mtrl: l.mtrl, code: l.code, name: l.name, price: l.price ?? 0 },
+    qty: formatGr(l.qty, DECIMALS.qty),
+    price: l.price !== null ? formatGr(l.price, DECIMALS.price) : "",
+    manual: l.price !== null,
+    discount:
+      l.by === "discount" && l.discountPct !== null
+        ? formatGr(l.discountPct, DECIMALS.discount)
+        : "",
+    discountValue:
+      l.by === "discountValue" && l.discountValue !== null
+        ? formatGr(l.discountValue, DECIMALS.discountValue)
+        : "",
+    value:
+      l.by === "value" && l.lineValue !== null
+        ? formatGr(l.lineValue, DECIMALS.value)
+        : "",
+    by: l.by,
+    ...(l.sourceLineval != null && l.sourceLineval > 0
+      ? { sourceLineval: l.sourceLineval }
+      : {}),
+  }));
+}
+
+function initialEditorLines(offerId: string | undefined, initialLines: OfferClipboardLine[] | undefined): Line[] {
+  if (offerId && initialLines?.length) {
+    const mapped = linesFromClipboard(initialLines);
+    return mapped.length > 0 ? mapped : [blank(0)];
+  }
+  return [blank(0)];
+}
 
 /**
  * Lines of a new offer → hidden input `lines` = [{ mtrl, qty, price | null, discountPct | discountValue | lineValue }]
@@ -61,18 +184,60 @@ export function OfferLinesEditor({
   doctorId,
   projectId,
   onStatus,
+  seedKey,
+  seedLines,
+  offerId,
+  initialLines,
+  headerTemplateFindoc,
 }: {
   doctorId: string;
   projectId: string;
   onStatus?: (s: OfferLinesStatus) => void;
+  /** When set, calculate runs against this FINDOC (edit offer). */
+  offerId?: string;
+  /** Server-loaded lines for edit — not merged via paste seed (avoids duplicates). */
+  initialLines?: OfferClipboardLine[];
+  /** Copied-offer FINDOC: fills SALDOC FPRMS/TFPRMS on new-offer calculate (no key). */
+  headerTemplateFindoc?: string;
+  /** Bump when pasting a copied offer — new lines are appended after existing product rows. */
+  seedKey?: number;
+  seedLines?: OfferClipboardLine[];
 }) {
-  const next = useRef(1);
-  const [lines, setLines] = useState<Line[]>([blank(0)]);
+  const [lines, setLines] = useState<Line[]>(() => initialEditorLines(offerId, initialLines));
+  const next = useRef(
+    (() => {
+      const init = initialEditorLines(offerId, initialLines);
+      return Math.max(0, ...init.map((l) => l.key)) + 1;
+    })(),
+  );
+  const appliedPasteGen = useRef(0);
+
+  useEffect(() => {
+    if (offerId) return;
+    if (seedKey === undefined || seedKey === 0 || !seedLines?.length) return;
+    if (appliedPasteGen.current === seedKey) return;
+    appliedPasteGen.current = seedKey;
+    const incoming = linesFromClipboard(seedLines);
+    setLines((prev) => {
+      const priced = prev.filter((l) => l.product);
+      const startKey =
+        priced.length > 0 ? Math.max(...prev.map((l) => l.key)) + 1 : 0;
+      const merged = incoming.map((l, i) => ({ ...l, key: startKey + i }));
+      next.current = startKey + merged.length;
+      if (priced.length === 0) return merged.length > 0 ? merged : prev;
+      return [...priced, ...merged];
+    });
+    setCalc(null);
+    setCalcError(null);
+    setAnswered(JSON.stringify([]));
+    seq.current += 1;
+  }, [offerId, seedKey, seedLines]);
   const [calc, setCalc] = useState<OfferCalc | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
   const [calculating, startCalc] = useTransition();
   const seq = useRef(0);
-  const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const update = (key: number, patch: Partial<Line>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   /** on leaving a field: "4714,29" → "4.714,29" (same number, so no new calculate) */
   const tidy = (key: number, field: NumField) =>
     setLines((ls) =>
@@ -86,24 +251,21 @@ export function OfferLinesEditor({
   const priced = lines.filter((l) => l.product);
   const payload = useMemo(
     () =>
-      lines
-        .filter((l) => l.product)
-        .map((l) => ({
-          mtrl: l.product!.mtrl,
-          qty: num(l.qty),
-          price: l.manual ? num(l.price) : null,
-          discountPct: l.by === "discount" ? num(l.discount) : null,
-          discountValue: l.by === "discountValue" && l.discountValue.trim() !== "" ? num(l.discountValue) : null,
-          lineValue: l.by === "value" && l.value.trim() !== "" ? num(l.value) : null,
-        })),
-    [lines],
+      lines.filter((l) => l.product).map((l) => lineToApiPayload(l, offerId)),
+    [lines, offerId],
   );
   const signature = JSON.stringify(payload);
   /** the payload SoftOne last answered for (success or error) – differs from `signature` while a calculate is due */
   const [answered, setAnswered] = useState<string>(JSON.stringify([]));
   const busy = payload.length > 0 && (calculating || answered !== signature);
   useEffect(() => {
-    onStatus?.({ busy, dirty: payload.length > 0, count: payload.length, calc: payload.length ? calc : null, calcError });
+    onStatus?.({
+      busy,
+      dirty: payload.length > 0,
+      count: payload.length,
+      calc: payload.length ? calc : null,
+      calcError,
+    });
   }, [busy, payload.length, calc, calcError, onStatus]);
 
   useEffect(() => {
@@ -122,10 +284,18 @@ export function OfferLinesEditor({
     const t = setTimeout(() => {
       startCalc(async () => {
         try {
-          const r = await apiPost<import("@/lib/api/http").ApiResponse<import("@/server/domain/types").OfferCalc>>(offerApiPath(projectId), {
+          const r = await apiPost<
+            import("@/lib/api/http").ApiResponse<
+              import("@/server/domain/types").OfferCalc
+            >
+          >(offerApiPath(projectId), {
             calculate: true,
             doctorId,
             projectId,
+            ...(offerId ? { findoc: offerId } : {}),
+            ...(headerTemplateFindoc && !offerId
+              ? { headerTemplateFindoc }
+              : {}),
             lines: payload,
           });
           if (mine !== seq.current) return;
@@ -144,15 +314,31 @@ export function OfferLinesEditor({
             return ls.map((l) => {
               if (!l.product) return l;
               const c = calcResult.lines[i++];
-            if (!c) return l;
-            return {
-              ...l,
-              ...(l.manual ? {} : { price: formatGr(c.price, DECIMALS.price) }),
-              ...(l.by === "discount" ? {} : { discount: c.discountPct ? formatGr(c.discountPct, DECIMALS.discount) : "" }),
-              ...(l.by === "discountValue" ? {} : { discountValue: c.discountValue ? formatGr(c.discountValue, DECIMALS.discountValue) : "" }),
-              ...(l.by === "value" ? {} : { value: formatGr(c.lineValue, DECIMALS.value) }),
-            };
-          });
+              if (!c) return l;
+              return {
+                ...l,
+                ...(l.manual
+                  ? {}
+                  : { price: formatGr(c.price, DECIMALS.price) }),
+                ...(l.by === "discount"
+                  ? {}
+                  : {
+                      discount: c.discountPct
+                        ? formatGr(c.discountPct, DECIMALS.discount)
+                        : "",
+                    }),
+                ...(l.by === "discountValue"
+                  ? {}
+                  : {
+                      discountValue: c.discountValue
+                        ? formatGr(c.discountValue, DECIMALS.discountValue)
+                        : "",
+                    }),
+                ...(l.by === "value"
+                  ? {}
+                  : { value: formatGr(c.lineValue, DECIMALS.value) }),
+              };
+            });
           });
         } catch (e) {
           if (mine !== seq.current) return;
@@ -163,71 +349,122 @@ export function OfferLinesEditor({
     }, TYPED_REQUEST_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, doctorId, projectId]);
+  }, [signature, doctorId, projectId, offerId, headerTemplateFindoc]);
 
   const calcFor = (l: Line) => {
     if (!l.product || !calc) return null;
     return calc.lines[priced.findIndex((x) => x.key === l.key)] ?? null;
   };
   /** SoftOne-filled field: dashed, muted (the typed one keeps the solid border) */
-  const derived = (yes: boolean) => (yes ? "border-dashed text-[var(--muted)] bg-white/50" : "");
+  const derived = (yes: boolean) =>
+    yes ? "border-dashed text-[var(--muted)] bg-white/50" : "";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <input type="hidden" name="lines" value={signature} />
       {/* cards are not overflow-hidden (that clipped the product results); the line being searched sits above the cards below */}
       {lines.map((l, i) => {
         const c = calcFor(l);
         const pending = l.product && (!c || answered !== signature);
         return (
-          <section key={l.key} className={`card relative ${l.product ? "" : "z-40"}`} aria-label={`Είδος ${i + 1}`}>
+          <section
+            key={l.key}
+            className={`card relative ${l.product ? "" : "z-40"}`}
+            aria-label={`Είδος ${i + 1}`}
+          >
             {/* header: number, product, line value, remove */}
-            <div className="flex items-start gap-3 p-3 sm:p-4">
-              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700 tabular-nums">
-                {i + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                {l.product ? (
-                  <>
-                    <p className="font-semibold leading-snug line-clamp-2">{l.product.name}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
-                      <span className="font-mono">{l.product.code}</span>
-                      {c && <span className="badge bg-slate-100 text-slate-700">ΦΠΑ {c.vatPct}%</span>}
-                      {l.manual ? (
-                        <span className="badge bg-amber-100 text-amber-800">Δική σας τιμή</span>
-                      ) : (
-                        <span className="badge bg-brand-50 text-brand-700">Τιμή SoftOne</span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => update(l.key, { product: null, price: "", manual: false, discount: "", discountValue: "", value: "", by: "discount", auto: true })}
-                        className="text-brand-700 font-medium hover:underline"
-                      >
-                        Αλλαγή είδους
-                      </button>
-                    </p>
-                  </>
-                ) : (
-                  <ProductSearch autoOpen={l.auto} onPick={(p) => update(l.key, { product: p, price: "", manual: false, discountValue: "", value: "", by: "discount" })} />
-                )}
+            <div className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-3 sm:p-4">
+              <div className="flex min-w-0 items-start gap-2 sm:gap-3 sm:flex-1">
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700 tabular-nums">
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  {l.product ? (
+                    <>
+                      <p className="font-semibold leading-snug line-clamp-2">
+                        {l.product.name}
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
+                        <span className="font-mono">{l.product.code}</span>
+                        {c && (
+                          <span className="badge bg-slate-100 text-slate-700">
+                            ΦΠΑ {c.vatPct}%
+                          </span>
+                        )}
+                        {l.manual ? (
+                          <span className="badge bg-amber-100 text-amber-800">
+                            Δική σας τιμή
+                          </span>
+                        ) : (
+                          <span className="badge bg-brand-50 text-brand-700">
+                            Τιμή SoftOne
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            update(l.key, {
+                              product: null,
+                              price: "",
+                              manual: false,
+                              discount: "",
+                              discountValue: "",
+                              value: "",
+                              by: "discount",
+                              auto: true,
+                            })
+                          }
+                          className="text-brand-700 font-medium hover:underline"
+                        >
+                          Αλλαγή είδους
+                        </button>
+                      </p>
+                    </>
+                  ) : (
+                    <ProductSearch
+                      autoOpen={l.auto}
+                      onPick={(p) =>
+                        update(l.key, {
+                          product: p,
+                          price: "",
+                          manual: false,
+                          discountValue: "",
+                          value: "",
+                          by: "discount",
+                        })
+                      }
+                    />
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Αφαίρεση είδους ${i + 1}`}
+                  disabled={lines.length === 1}
+                  onClick={() =>
+                    setLines((ls) => ls.filter((x) => x.key !== l.key))
+                  }
+                  className="grid size-10 shrink-0 place-items-center rounded-xl text-[var(--muted)] hover:bg-red-50 hover:text-red-700 disabled:opacity-30 sm:order-last"
+                >
+                  <Icon.x size={18} />
+                </button>
               </div>
               {l.product && (
-                <div className="shrink-0 text-right">
-                  <p className="text-[11px] uppercase tracking-wide text-[var(--muted)]">Αξία γραμμής</p>
-                  <p className={`text-lg font-bold tabular-nums whitespace-nowrap transition-opacity ${pending ? "opacity-40" : ""}`}>
-                    {c ? fmtEur(c.lineValue, true) : "…"}
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] pt-2 sm:border-0 sm:pt-0 sm:shrink-0 sm:text-right">
+                  <p className="text-[11px] uppercase tracking-wide text-[var(--muted)] sm:hidden">
+                    Αξία γραμμής
                   </p>
+                  <div>
+                    <p className="hidden text-[11px] uppercase tracking-wide text-[var(--muted)] sm:block">
+                      Αξία γραμμής
+                    </p>
+                    <p
+                      className={`text-lg font-bold tabular-nums whitespace-nowrap transition-opacity ${pending ? "opacity-40" : ""}`}
+                    >
+                      {c ? fmtEur(c.lineValue, true) : "…"}
+                    </p>
+                  </div>
                 </div>
               )}
-              <button
-                type="button"
-                aria-label={`Αφαίρεση είδους ${i + 1}`}
-                disabled={lines.length === 1}
-                onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                className="grid size-10 shrink-0 place-items-center rounded-xl text-[var(--muted)] hover:bg-red-50 hover:text-red-700 disabled:opacity-30"
-              >
-                <Icon.x size={18} />
-              </button>
             </div>
 
             {/* figures */}
@@ -238,7 +475,12 @@ export function OfferLinesEditor({
                     className="input tabular-nums"
                     inputMode="decimal"
                     value={l.qty}
-                    onChange={(e) => update(l.key, { qty: cleanNumberInput(e.target.value), by: "discount" })}
+                    onChange={(e) =>
+                      update(l.key, {
+                        qty: cleanNumberInput(e.target.value),
+                        by: "discount",
+                      })
+                    }
                     onBlur={() => tidy(l.key, "qty")}
                   />
                 </Num>
@@ -249,7 +491,13 @@ export function OfferLinesEditor({
                       inputMode="decimal"
                       value={l.price}
                       placeholder="…"
-                      onChange={(e) => update(l.key, { price: cleanNumberInput(e.target.value), manual: true, by: "discount" })}
+                      onChange={(e) =>
+                        update(l.key, {
+                          price: cleanNumberInput(e.target.value),
+                          manual: true,
+                          by: "discount",
+                        })
+                      }
                       onBlur={() => tidy(l.key, "price")}
                     />
                     {l.manual && (
@@ -257,7 +505,13 @@ export function OfferLinesEditor({
                         type="button"
                         title="Επαναφορά τιμής SoftOne"
                         aria-label="Επαναφορά τιμής SoftOne"
-                        onClick={() => update(l.key, { manual: false, price: "", by: "discount" })}
+                        onClick={() =>
+                          update(l.key, {
+                            manual: false,
+                            price: "",
+                            by: "discount",
+                          })
+                        }
                         className="absolute inset-y-0 right-1 grid w-9 place-items-center rounded-lg text-brand-700 hover:bg-brand-50"
                       >
                         ↺
@@ -268,32 +522,59 @@ export function OfferLinesEditor({
                 <Num label="Έκπτωση %">
                   <input
                     className={`input tabular-nums ${derived(l.by !== "discount")}`}
-                    title={l.by !== "discount" ? "Υπολογίστηκε από το SoftOne" : undefined}
+                    title={
+                      l.by !== "discount"
+                        ? "Υπολογίστηκε από το SoftOne"
+                        : undefined
+                    }
                     inputMode="decimal"
                     value={l.discount}
-                    onChange={(e) => update(l.key, { discount: cleanNumberInput(e.target.value), by: "discount" })}
+                    onChange={(e) =>
+                      update(l.key, {
+                        discount: cleanNumberInput(e.target.value),
+                        by: "discount",
+                      })
+                    }
                     onBlur={() => tidy(l.key, "discount")}
                   />
                 </Num>
                 <Num label="Έκπτωση €">
                   <input
                     className={`input tabular-nums ${derived(l.by !== "discountValue")}`}
-                    title={l.by !== "discountValue" ? "Υπολογίστηκε από το SoftOne" : undefined}
+                    title={
+                      l.by !== "discountValue"
+                        ? "Υπολογίστηκε από το SoftOne"
+                        : undefined
+                    }
                     inputMode="decimal"
                     value={l.discountValue}
                     data-field="disc1val"
-                    onChange={(e) => update(l.key, { discountValue: cleanNumberInput(e.target.value), by: "discountValue" })}
+                    onChange={(e) =>
+                      update(l.key, {
+                        discountValue: cleanNumberInput(e.target.value),
+                        by: "discountValue",
+                      })
+                    }
                     onBlur={() => tidy(l.key, "discountValue")}
                   />
                 </Num>
                 <Num label="Αξία">
                   <input
                     className={`input tabular-nums font-semibold ${derived(l.by !== "value")}`}
-                    title={l.by !== "value" ? "Υπολογίστηκε από το SoftOne" : undefined}
+                    title={
+                      l.by !== "value"
+                        ? "Υπολογίστηκε από το SoftOne"
+                        : undefined
+                    }
                     inputMode="decimal"
                     value={l.value}
                     placeholder="…"
-                    onChange={(e) => update(l.key, { value: cleanNumberInput(e.target.value), by: "value" })}
+                    onChange={(e) =>
+                      update(l.key, {
+                        value: cleanNumberInput(e.target.value),
+                        by: "value",
+                      })
+                    }
                     onBlur={() => tidy(l.key, "value")}
                   />
                 </Num>
@@ -314,7 +595,9 @@ export function OfferLinesEditor({
 
       <button
         type="button"
-        onClick={() => setLines((ls) => [...ls, { ...blank(next.current++), auto: true }])}
+        onClick={() =>
+          setLines((ls) => [...ls, { ...blank(next.current++), auto: true }])
+        }
         className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-200 bg-white/40 font-semibold text-brand-700 transition-colors hover:border-brand-500 hover:bg-brand-50/60"
       >
         <Icon.plus size={18} /> Προσθήκη είδους
@@ -323,10 +606,18 @@ export function OfferLinesEditor({
   );
 }
 
-function Num({ label, children }: { label: string; children: React.ReactNode }) {
+function Num({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">{label}</span>
+      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+        {label}
+      </span>
       {children}
     </label>
   );
@@ -337,10 +628,18 @@ function Num({ label, children }: { label: string; children: React.ReactNode }) 
  * Type ≥ 2 characters → api.crm.products/list {q}; says how many matched when there are more than listed.
  * `autoOpen`: lines added with «+ Προσθήκη είδους» open the modal at once (choosing the product is the first step).
  */
-function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; autoOpen?: boolean }) {
+function ProductSearch({
+  onPick,
+  autoOpen,
+}: {
+  onPick: (p: ProductHit) => void;
+  autoOpen?: boolean;
+}) {
   const [open, setOpen] = useState(!!autoOpen);
   const [q, setQ] = useState("");
-  const [res, setRes] = useState<{ total: number; items: ProductHit[] } | { error: string } | null>(null);
+  const [res, setRes] = useState<
+    { total: number; items: ProductHit[] } | { error: string } | null
+  >(null);
   const [active, setActive] = useState(0);
   const [pending, start] = useTransition();
   const seq = useRef(0);
@@ -357,13 +656,16 @@ function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; 
     const t = setTimeout(() => {
       start(async () => {
         try {
-          const r = await apiGet<{ total: number; items: ProductHit[] }>(`/api/products/search?q=${encodeURIComponent(q)}`);
+          const r = await apiGet<{ total: number; items: ProductHit[] }>(
+            `/api/products/search?q=${encodeURIComponent(q)}`,
+          );
           if (mine === seq.current) {
             setRes(r);
             setActive(0);
           }
         } catch (e) {
-          if (mine === seq.current) setRes({ error: e instanceof Error ? e.message : String(e) });
+          if (mine === seq.current)
+            setRes({ error: e instanceof Error ? e.message : String(e) });
         }
       });
     }, TYPED_REQUEST_DEBOUNCE_MS);
@@ -381,7 +683,10 @@ function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; 
   }, [open]);
 
   useEffect(() => {
-    if (open) list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+    if (open)
+      list.current
+        ?.querySelector<HTMLElement>(`[data-index="${active}"]`)
+        ?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
 
   const pick = (p: ProductHit) => {
@@ -400,7 +705,10 @@ function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; 
         className="input flex items-center gap-2 text-left text-[var(--muted)] cursor-pointer"
       >
         <Icon.search size={18} className="shrink-0" />
-        <span className="truncate">Αναζήτηση είδους: κωδικός ή περιγραφή…</span>
+        <span className="truncate sm:hidden">Αναζήτηση είδους…</span>
+        <span className="hidden truncate sm:inline">
+          Αναζήτηση είδους: κωδικός ή περιγραφή…
+        </span>
       </button>
 
       <Modal
@@ -418,7 +726,10 @@ function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; 
       >
         <div className="px-5 pb-3">
           <div className="relative">
-            <Icon.search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+            <Icon.search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
+            />
             <input
               ref={input}
               autoFocus
@@ -441,17 +752,36 @@ function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; 
               aria-busy={pending || undefined}
             />
             {pending && (
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center" aria-hidden>
+              <span
+                className="pointer-events-none absolute inset-y-0 right-3 flex items-center"
+                aria-hidden
+              >
                 <span className="size-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
               </span>
             )}
             {!pending && q && <InputClearButton onClick={() => setQ("")} />}
           </div>
         </div>
-        <div ref={list} role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-[var(--line)] py-1">
-          {q.trim().length < 2 && <div className="px-5 py-4 text-sm text-[var(--muted)]">Γράψτε κωδικό ή μέρος της περιγραφής.</div>}
-          {q.trim().length >= 2 && pending && !res && <div className="px-5 py-4 text-sm text-[var(--muted)]">Αναζήτηση…</div>}
-          {res && "items" in res && res.items.length === 0 && <div className="px-5 py-4 text-sm text-[var(--muted)]">Δεν βρέθηκε είδος.</div>}
+        <div
+          ref={list}
+          role="listbox"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-[var(--line)] py-1"
+        >
+          {q.trim().length < 2 && (
+            <div className="px-5 py-4 text-sm text-[var(--muted)]">
+              Γράψτε κωδικό ή μέρος της περιγραφής.
+            </div>
+          )}
+          {q.trim().length >= 2 && pending && !res && (
+            <div className="px-5 py-4 text-sm text-[var(--muted)]">
+              Αναζήτηση…
+            </div>
+          )}
+          {res && "items" in res && res.items.length === 0 && (
+            <div className="px-5 py-4 text-sm text-[var(--muted)]">
+              Δεν βρέθηκε είδος.
+            </div>
+          )}
           {items.map((p, i) => (
             <button
               key={p.mtrl}
@@ -464,7 +794,9 @@ function ProductSearch({ onPick, autoOpen }: { onPick: (p: ProductHit) => void; 
               className={`w-full text-left px-5 py-2.5 min-h-12 ${i === active ? "bg-brand-50" : ""}`}
             >
               <span className="block leading-snug">{p.name}</span>
-              <span className="block text-xs text-[var(--muted)] font-mono">{p.code}</span>
+              <span className="block text-xs text-[var(--muted)] font-mono">
+                {p.code}
+              </span>
             </button>
           ))}
         </div>

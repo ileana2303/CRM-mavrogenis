@@ -1,8 +1,10 @@
 import { athensToday } from "@/lib/athens";
+import { offerRowEditable } from "@/lib/offer-list-row";
+import { pickCol } from "@/lib/s1-pick";
 import { db } from "../data";
 import type { S1RawList } from "../data/provider";
 import type { Session } from "../auth/jwt";
-import type { Offer, OfferClosed, OfferSort } from "../domain/types";
+import type { NewS1Offer, Offer, OfferClosed, OfferSort } from "../domain/types";
 import { fromS1 } from "./from-s1";
 import { offerPrice, sum } from "./pricing";
 
@@ -102,4 +104,31 @@ export async function markOfferSent(offer: Offer, user: Session) {
 
 export function setOfferClosed(offerId: string, closed: OfferClosed) {
   return db().offers.update(offerId, { closed });
+}
+
+export async function getOfferRowForDoctor(findoc: string, doctorId: string) {
+  const res = await db().offers.findById(findoc);
+  const row = res.data?.[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
+  if (String(pickCol(row, "trdr") ?? row.trdr ?? "") !== doctorId) return null;
+  return row;
+}
+
+export async function assertEditableOfferRow(findoc: string, doctorId: string) {
+  const row = await getOfferRowForDoctor(findoc, doctorId);
+  if (!row) throw new Error("Η προσφορά δεν βρέθηκε.");
+  if (!offerRowEditable(row)) throw new Error("Η προσφορά έχει κατάσταση CRM και δεν μπορεί να τροποποιηθεί.");
+  return row;
+}
+
+export async function updateEditableOffer(findoc: string, input: NewS1Offer, user: Session) {
+  if (!user.s1Prsn) throw new Error("Η σύνδεση δεν έχει PRSN πωλητή· αποσυνδεθείτε και συνδεθείτε ξανά.");
+  if (input.lines.length === 0) throw new Error("Προσθέστε τουλάχιστον ένα είδος.");
+  await assertEditableOfferRow(findoc, input.doctorId);
+  return db().offers.updateForProject(findoc, input, user.s1Prsn);
+}
+
+export async function deleteEditableOffer(findoc: string, doctorId: string) {
+  await assertEditableOfferRow(findoc, doctorId);
+  await db().offers.remove(findoc);
 }

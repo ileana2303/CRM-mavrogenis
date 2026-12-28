@@ -18,7 +18,10 @@ import {
   projectRowTitle,
   projectRowUpdatedAt,
 } from "@/lib/project-list-row";
-import { useDoctorQuery, useCustomerProjectsQuery } from "@/hooks/queries/customers";
+import {
+  useDoctorQuery,
+  useCustomerProjectsQuery,
+} from "@/hooks/queries/customers";
 import { DeleteProjectButton } from "@/components/delete-project-button";
 
 export function ProjectsView({
@@ -32,13 +35,15 @@ export function ProjectsView({
 }) {
   const { data: doctor } = useDoctorQuery(id);
   const { data } = useCustomerProjectsQuery(id, sort);
-  const projects = ((data as { data?: Record<string, unknown>[] } | undefined)?.data ?? []) as Record<string, unknown>[];
+  const projects = ((data as { data?: Record<string, unknown>[] } | undefined)
+    ?.data ?? []) as Record<string, unknown>[];
 
   const stage = (p: Record<string, unknown>) => {
     const name = projectRowStateName(p) ?? projectRowStateId(p);
     return name ? <Badge tone="blue">{name}</Badge> : "—";
   };
-  const retired = (active: boolean) => (active ? null : <Badge tone="gray">{el.projects.inactive}</Badge>);
+  const retired = (active: boolean) =>
+    active ? null : <Badge tone="gray">{el.projects.inactive}</Badge>;
 
   return (
     <div className="flex flex-col gap-4">
@@ -46,7 +51,10 @@ export function ProjectsView({
       <PageTitle
         right={
           SOON.projectCreate ? null : (
-            <Link href={`/customers/${id}/projects/new`} className="btn-primary">
+            <Link
+              href={`/customers/${id}/projects/new`}
+              className="btn-primary"
+            >
               {el.projects.newProject}
             </Link>
           )
@@ -69,7 +77,11 @@ export function ProjectsView({
                   <SortTh field="name" current={sort} basePath={basePath}>
                     {el.projects.project}
                   </SortTh>
-                  <SortTh field="prjCategory" current={sort} basePath={basePath}>
+                  <SortTh
+                    field="prjCategory"
+                    current={sort}
+                    basePath={basePath}
+                  >
                     {el.projects.type}
                   </SortTh>
                   <SortTh field="prjState" current={sort} basePath={basePath}>
@@ -95,14 +107,21 @@ export function ProjectsView({
                       <td className="tabular-nums">{i + 1}</td>
                       <td>
                         {SOON.projectDetail ? (
-                          <span className="font-medium">{projectRowTitle(p)}</span>
+                          <span className="font-medium">
+                            {projectRowTitle(p)}
+                          </span>
                         ) : (
-                          <Link href={`/customers/${id}/projects/${pid}`} className="font-medium text-brand-700 hover:underline">
+                          <Link
+                            href={`/customers/${id}/projects/${pid}`}
+                            className="font-medium text-brand-700 hover:underline"
+                          >
                             {projectRowTitle(p)}
                           </Link>
                         )}{" "}
                         {retired(active)}
-                        <span className="block text-xs text-[var(--muted)]">{projectRowCode(p)}</span>
+                        <span className="block text-xs text-[var(--muted)]">
+                          {projectRowCode(p)}
+                        </span>
                       </td>
                       <td>{projectRowCategoryName(p) || "—"}</td>
                       <td>{stage(p)}</td>
@@ -113,7 +132,9 @@ export function ProjectsView({
                           <DeleteProjectButton
                             doctorId={id}
                             projectId={pid}
-                            title={projectRowTitle(p) || projectRowCode(p) || pid}
+                            title={
+                              projectRowTitle(p) || projectRowCode(p) || pid
+                            }
                             onDeleted={() => undefined}
                           />
                         ) : null}
@@ -124,27 +145,35 @@ export function ProjectsView({
               </tbody>
             </table>
           </div>
-          <ul className="md:hidden flex flex-col gap-3">
+          <ul className="md:hidden flex flex-col gap-2">
             {projects.map((p) => {
               const pid = projectRowId(p);
               const active = projectRowActive(p);
               return (
-                <li key={pid} className="card p-4 flex items-center gap-3 relative">
+                <li
+                  key={pid}
+                  className="card p-4 flex items-center gap-3 relative"
+                >
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold">
                       {SOON.projectDetail ? (
                         projectRowTitle(p)
                       ) : (
-                        <Link href={`/customers/${id}/projects/${pid}`} className="after:absolute after:inset-0">
+                        <Link
+                          href={`/customers/${id}/projects/${pid}`}
+                          className="after:absolute after:inset-0"
+                        >
                           {projectRowTitle(p)}
                         </Link>
                       )}
                     </div>
                     <div className="text-xs text-[var(--muted)]">
-                      {projectRowCode(p)} · {projectRowCategoryName(p) || "—"} · {el.projects.updatedAt}:{" "}
-                      {fmtDate(projectRowUpdatedAt(p))}
+                      {projectRowCode(p)} · {projectRowCategoryName(p) || "—"} ·{" "}
+                      {el.projects.updatedAt}: {fmtDate(projectRowUpdatedAt(p))}
                     </div>
-                    {(projectRowStateName(p) ?? projectRowStateId(p)) && <div className="mt-1">{stage(p)}</div>}
+                    {(projectRowStateName(p) ?? projectRowStateId(p)) && (
+                      <div className="mt-1">{stage(p)}</div>
+                    )}
                   </div>
                   {retired(active)}
                   {pid ? (

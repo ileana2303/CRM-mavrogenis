@@ -30,6 +30,18 @@ export function offerRowStatusName(r: Record<string, unknown>) {
   return pickCol(r, "ccccrmstatusname", "CCCCRMSTATUSNAME");
 }
 
+/** Offers in the CRM pricing workflow cannot be edited or deleted in-app. */
+export function offerRowHasCrmStatus(r: Record<string, unknown>) {
+  return (
+    pickCol(r, "ccccrmstatus", "CCCCRMSTATUS") !== undefined ||
+    pickCol(r, "ccccrmstatusname", "CCCCRMSTATUSNAME") !== undefined
+  );
+}
+
+export function offerRowEditable(r: Record<string, unknown>) {
+  return !offerRowHasCrmStatus(r);
+}
+
 export function offerRowProjectId(r: Record<string, unknown>) {
   return pickCol(r, "prjc", "cccproject") ?? "";
 }

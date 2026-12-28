@@ -317,11 +317,47 @@ export function projectEditToSetData(e: ProjectEdit, current: ProjectDetail): Re
  * New offer inside a project → setData SALDOC, form _CRM_ (owner, 2026-11-16): SERIES first, then TRDR / PRJC / SALESMAN.
  * Lines → ITELINES {MTRL, QTY1, PRICE?, DISC1PRC | DISC1VAL | LINEVAL}, new lines numbered 9000001…; SoftOne prices VAT and totals.
  */
-export function projectOfferToSetData(o: NewS1Offer, series: number, salesmanId: string): Record<string, Array<Record<string, unknown>>> {
+function offerItelineExtras(l: NewS1Offer["lines"][number]): Record<string, number> {
+  if (l.lineValue != null && l.lineValue > 0) return { LINEVAL: l.lineValue };
+  if (l.discountValue != null && l.discountValue > 0) return { DISC1VAL: l.discountValue };
+  if (l.discountPct != null && l.discountPct > 0) return { DISC1PRC: l.discountPct };
+  return {};
+}
+
+/** getData SALDOC[0] → numeric SERIES / FPRMS / TFPRMS (Τύπος / Συμπεριφορά on keyless calculate). */
+export function saldocOfferHeaderFromGetData(row: Record<string, string>): {
+  series?: number;
+  fprms?: number;
+  tfprms?: number;
+} {
+  const num = (v: string | undefined) => {
+    if (!v) return undefined;
+    const id = idName(v).id ?? v;
+    const n = Number(id);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  return {
+    series: num(row.SERIES ?? row.series),
+    fprms: num(row.FPRMS ?? row.fprms),
+    tfprms: num(row.TFPRMS ?? row.tfprms),
+  };
+}
+
+export type SaldocOfferHeader = { fprms?: number; tfprms?: number };
+
+export function projectOfferToSetData(
+  o: NewS1Offer,
+  series: number,
+  salesmanId: string,
+  saldocHeader?: SaldocOfferHeader,
+): Record<string, Array<Record<string, unknown>>> {
   return {
     SALDOC: [
       {
         SERIES: series,
+        ...(saldocHeader?.fprms != null ? { FPRMS: saldocHeader.fprms } : {}),
+        ...(saldocHeader?.tfprms != null ? { TFPRMS: saldocHeader.tfprms } : {}),
+        TRNDATE: athensToday(),
         TRDR: Number(o.doctorId),
         // no project → no PRJC: a customer-level offer (2026-11-23)
         ...(o.projectId ? { PRJC: Number(o.projectId) } : {}),
@@ -336,13 +372,7 @@ export function projectOfferToSetData(o: NewS1Offer, series: number, salesmanId:
       QTY1: l.qty,
       ...(l.price !== null ? { PRICE: l.price } : {}),
       // one driver only – SoftOne derives the other two (LINEVAL would override DISC1PRC if both were sent)
-      ...(l.lineValue !== null
-        ? { LINEVAL: l.lineValue }
-        : l.discountValue !== null
-          ? { DISC1VAL: l.discountValue }
-          : l.discountPct
-            ? { DISC1PRC: l.discountPct }
-            : {}),
+      ...offerItelineExtras(l),
     })),
   };
 }

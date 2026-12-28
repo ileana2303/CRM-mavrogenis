@@ -171,7 +171,11 @@ export interface OffersRepo {
   /** setData SALDOC form _CRM_: SERIES = offer series, TRDR, PRJC, SALESMAN + ITELINES → the new FINDOC */
   createForProject(o: NewS1Offer, salesmanId: string): Promise<{ id: string }>;
   /** calculate SALDOC form _CRM_ with the same payload as createForProject – nothing is saved */
-  calculateForProject(o: NewS1Offer, salesmanId: string): Promise<OfferCalc>;
+  calculateForProject(o: NewS1Offer, salesmanId: string, findoc?: string, headerTemplateFindoc?: string): Promise<OfferCalc>;
+  /** setData SALDOC form _CRM_ key = findoc (editable offers only) */
+  updateForProject(findoc: string, o: NewS1Offer, salesmanId: string): Promise<{ id: string }>;
+  /** delData SALDOC key = findoc, form _CRM_ */
+  remove(findoc: string): Promise<void>;
 }
 
 export interface TasksRepo {

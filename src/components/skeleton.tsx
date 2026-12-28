@@ -13,14 +13,27 @@ export function Bone({ className = "" }: { className?: string }) {
 /** Announces loading once to screen readers; the bones themselves are hidden. */
 function Page({ children }: { children: ReactNode }) {
   return (
-    <div role="status" aria-busy="true" aria-live="polite" className="flex flex-col gap-4">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-live="polite"
+      className="flex flex-col gap-4"
+    >
       <span className="sr-only">Φόρτωση…</span>
       {children}
     </div>
   );
 }
 
-function Header({ back = true, action = false, doctor = false }: { back?: boolean; action?: boolean; doctor?: boolean }) {
+function Header({
+  back = true,
+  action = false,
+  doctor = false,
+}: {
+  back?: boolean;
+  action?: boolean;
+  doctor?: boolean;
+}) {
   return (
     <>
       {back && <Bone className="h-5 w-16" />}
@@ -42,7 +55,13 @@ function FieldBone({ wide = false }: { wide?: boolean }) {
   );
 }
 
-function CardBone({ children, className = "" }: { children: ReactNode; className?: string }) {
+function CardBone({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return <div className={`card p-4 md:p-5 ${className}`}>{children}</div>;
 }
 
@@ -64,13 +83,22 @@ function Rows({ n = 6, cols = 5 }: { n?: number; cols?: number }) {
     <div className="card overflow-hidden">
       <div className="flex gap-4 px-4 py-3 border-b border-[var(--line)]">
         {Array.from({ length: cols }, (_, i) => (
-          <Bone key={i} className={`h-3 flex-1 ${i === 0 ? "max-w-40" : "max-w-24"}`} />
+          <Bone
+            key={i}
+            className={`h-3 flex-1 ${i === 0 ? "max-w-40" : "max-w-24"}`}
+          />
         ))}
       </div>
       {Array.from({ length: n }, (_, r) => (
-        <div key={r} className="flex items-center gap-4 px-4 py-4 border-b last:border-b-0 border-[var(--line)]">
+        <div
+          key={r}
+          className="flex items-center gap-4 px-4 py-4 border-b last:border-b-0 border-[var(--line)]"
+        >
           {Array.from({ length: cols }, (_, i) => (
-            <Bone key={i} className={`h-4 flex-1 ${i === 0 ? "max-w-56" : "max-w-28"}`} />
+            <Bone
+              key={i}
+              className={`h-4 flex-1 ${i === 0 ? "max-w-56" : "max-w-28"}`}
+            />
           ))}
         </div>
       ))}
@@ -88,14 +116,14 @@ export function GenericSkeleton() {
     <Page>
       <Header />
       <CardBone>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           <Bone className="h-5 w-1/3" />
           <Bone className="h-4 w-full" />
           <Bone className="h-4 w-5/6" />
         </div>
       </CardBone>
       <CardBone>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           <Bone className="h-4 w-full" />
           <Bone className="h-4 w-2/3" />
         </div>
@@ -129,7 +157,10 @@ export function HubSkeleton() {
       </CardBone>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {range(8).map((i) => (
-          <div key={i} className="card p-4 min-h-28 flex flex-col justify-between gap-3">
+          <div
+            key={i}
+            className="card p-4 min-h-28 flex flex-col justify-between gap-3"
+          >
             <Bone className="size-11 rounded-xl" />
             <Bone className="h-4 w-3/4" />
           </div>
@@ -140,7 +171,15 @@ export function HubSkeleton() {
 }
 
 /** Form pages: title, doctor line, card(s) of fields, buttons. */
-export function FormSkeleton({ fields = 6, doctor = true, cards = 1 }: { fields?: number; doctor?: boolean; cards?: number }) {
+export function FormSkeleton({
+  fields = 6,
+  doctor = true,
+  cards = 1,
+}: {
+  fields?: number;
+  doctor?: boolean;
+  cards?: number;
+}) {
   return (
     <Page>
       <Header doctor={doctor} />
@@ -165,7 +204,17 @@ export function FormSkeleton({ fields = 6, doctor = true, cards = 1 }: { fields?
 }
 
 /** Table pages (offers, history, pending, projects, check-ins). */
-export function TableSkeleton({ doctor = true, filter = false, rows = 6, cols = 5 }: { doctor?: boolean; filter?: boolean; rows?: number; cols?: number }) {
+export function TableSkeleton({
+  doctor = true,
+  filter = false,
+  rows = 6,
+  cols = 5,
+}: {
+  doctor?: boolean;
+  filter?: boolean;
+  rows?: number;
+  cols?: number;
+}) {
   return (
     <Page>
       <Header doctor={doctor} action />
@@ -176,11 +225,17 @@ export function TableSkeleton({ doctor = true, filter = false, rows = 6, cols = 
 }
 
 /** Card lists (search results, support requests). */
-export function ListSkeleton({ items = 6, back = true }: { items?: number; back?: boolean }) {
+export function ListSkeleton({
+  items = 6,
+  back = true,
+}: {
+  items?: number;
+  back?: boolean;
+}) {
   return (
     <Page>
       <Header back={back} />
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         {range(items).map((i) => (
           <div key={i} className="card p-4 flex items-center gap-4">
             <Bone className="size-11 rounded-xl shrink-0" />
@@ -229,7 +284,10 @@ export function EquipmentSkeleton() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             {range(7).map((j) => (
-              <div key={j} className={j < 3 ? "sm:col-span-4" : "sm:col-span-3"}>
+              <div
+                key={j}
+                className={j < 3 ? "sm:col-span-4" : "sm:col-span-3"}
+              >
                 <FieldBone />
               </div>
             ))}
@@ -284,7 +342,7 @@ export function DetailSkeleton({ stats = 4 }: { stats?: number }) {
       )}
       <CardBone>
         <Bone className="h-5 w-40 mb-4" />
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           <Bone className="h-4 w-full" />
           <Bone className="h-4 w-11/12" />
           <Bone className="h-4 w-3/4" />

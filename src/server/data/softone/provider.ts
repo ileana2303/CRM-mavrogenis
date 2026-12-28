@@ -11,7 +11,7 @@ import type { DataProvider, DoctorSearch, TimelineSearchQuery } from "../provide
 import { S1Client, S1Error, s1ConfigFromEnv, type S1Envelope } from "./client";
 import { passEnvelope, passJsResponse, passPayload } from "./pass-through";
 import { sortParam } from "@/lib/sort";
-import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskEditToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, projectEditToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
+import { CRM_FORM, arrivalToSetData, departureToSetData, doctorToSetData, rowToCheckIn, rowToConsent, rowToTask, taskPatchToSetData, taskEditToSetData, taskToSetData, NEXT_ACTION_OBJECT, ACTION_OBJECT, nextActionToSetData, callLogToSetData, rowToTimelineEntry, rowToDocTimelineEntry, rowToTimelineSearchHit, offerRowToTimelineSearchHit, type S1TimelineRow, type S1TimelineSearchRow, type S1PendingArrivalRow, type S1PendingRow, doctorUpdateDelta, rowToDoctor, rowToEquipment, rowToHospital, machinesToSetData, rowToOffer, rowToProduct, type S1CustomerRow, type S1HospitalRow, type S1ProjectRow, rowToProjectSummary, projectToSetData, projectEditToSetData, prjcToDetail, projectOfferToSetData, calcToOffer, saldocOfferHeaderFromGetData, type SaldocOfferHeader, type S1OfferRow, type S1ProductRow, dashboardToReport, type S1DashboardResponse } from "./mappers";
 
 class NotImplemented extends Error {
   constructor(what: string) {
@@ -24,6 +24,36 @@ const todo = (what: string) => async (): Promise<never> => {
 
 export const s1 = new S1Client(s1ConfigFromEnv());
 const offerSeries = () => Number(process.env.S1_OFFER_SERIES ?? 7015);
+const offerFprms = () => (process.env.S1_OFFER_FPRMS ? Number(process.env.S1_OFFER_FPRMS) : undefined);
+const offerTfprms = () => (process.env.S1_OFFER_TFPRMS ? Number(process.env.S1_OFFER_TFPRMS) : undefined);
+
+/** SALDOC header for a new FINDOC: SoftOne needs FPRMS/TFPRMS on calculate without `key`. */
+async function resolveSaldocOfferHeader(cid: string, templateFindoc?: string): Promise<{ series: number; header: SaldocOfferHeader }> {
+  const configuredSeries = offerSeries();
+  if (templateFindoc && /^\d+$/.test(templateFindoc)) {
+    const res = await s1.getData(cid, "SALDOC", Number(templateFindoc), undefined, CRM_FORM);
+    const picked = saldocOfferHeaderFromGetData(res.data?.SALDOC?.[0] ?? {});
+    const header: SaldocOfferHeader = {};
+    if (picked.fprms != null) header.fprms = picked.fprms;
+    if (picked.tfprms != null) header.tfprms = picked.tfprms;
+    if (header.fprms != null && header.tfprms != null) {
+      return { series: picked.series ?? configuredSeries, header };
+    }
+  }
+  try {
+    const res = await s1.getData(cid, "SALDOC", 0, `SERIES;${configuredSeries}`, CRM_FORM);
+    const picked = saldocOfferHeaderFromGetData(res.data?.SALDOC?.[0] ?? {});
+    if (picked.fprms != null && picked.tfprms != null) {
+      return { series: configuredSeries, header: { fprms: picked.fprms, tfprms: picked.tfprms } };
+    }
+  } catch {
+    // locateinfo defaults are optional — fall back to env overrides
+  }
+  const fprms = offerFprms();
+  const tfprms = offerTfprms();
+  if (fprms != null && tfprms != null) return { series: configuredSeries, header: { fprms, tfprms } };
+  return { series: configuredSeries, header: {} };
+}
 const arrivalSeries = () => Number(process.env.S1_ARRIVAL_SERIES ?? 2001);
 const taskSeries = () => Number(process.env.S1_TASK_SERIES ?? 3000);
 const nextActionSeries = {
@@ -379,14 +409,32 @@ export const softOneProvider: DataProvider = {
     },
     async createForProject(o, salesmanId) {
       const cid = await clientId();
-      const res = await s1.setData(cid, "SALDOC", projectOfferToSetData(o, offerSeries(), salesmanId), undefined, CRM_FORM);
+      const { series, header } = await resolveSaldocOfferHeader(cid);
+      const res = await s1.setData(cid, "SALDOC", projectOfferToSetData(o, series, salesmanId, header), undefined, CRM_FORM);
       if (!res.id) throw new S1Error("setData SALDOC returned no id");
       return { id: String(res.id) };
     },
-    async calculateForProject(o, salesmanId) {
+    async calculateForProject(o, salesmanId, findoc, headerTemplateFindoc) {
       const cid = await clientId();
-      const res = await s1.calculate(cid, "SALDOC", projectOfferToSetData(o, offerSeries(), salesmanId), CRM_FORM);
+      const key = findoc && /^\d+$/.test(findoc) ? Number(findoc) : undefined;
+      let series = offerSeries();
+      let header: SaldocOfferHeader = {};
+      if (!key) {
+        const resolved = await resolveSaldocOfferHeader(cid, headerTemplateFindoc);
+        series = resolved.series;
+        header = resolved.header;
+      }
+      const res = await s1.calculate(cid, "SALDOC", projectOfferToSetData(o, series, salesmanId, header), CRM_FORM, key);
       return calcToOffer(res.data ?? {}, o.lines.length);
+    },
+    async updateForProject(findoc, o, salesmanId) {
+      const cid = await clientId();
+      await s1.setData(cid, "SALDOC", projectOfferToSetData(o, offerSeries(), salesmanId), Number(findoc), CRM_FORM);
+      return { id: String(findoc) };
+    },
+    async remove(findoc) {
+      const cid = await clientId();
+      await s1.delData(cid, "SALDOC", Number(findoc), CRM_FORM);
     },
     async listByProject(projectId) {
       const res = await js<S1OfferRow[]>("api.crm.offers", "list", { cccproject: Number(projectId), series: offerSeries(), page: 1, pageSize: 50 });

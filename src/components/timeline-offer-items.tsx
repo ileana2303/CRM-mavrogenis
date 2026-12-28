@@ -2,11 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { el } from "@/lib/i18n/el";
-import { fmtEur, fmtNum } from "@/lib/format";
-import type { TimelineSearchHit, TimelineSearchLineItem } from "@/server/domain/types";
 import { appToast } from "@/lib/toast";
-
-type DetailResult = { row: TimelineSearchHit } | { error: string };
+import { EmporikoLineItemsTable, useEmporikoDetail } from "@/components/emporiko-detail-panel";
 
 export function OfferItemsToggle({ findoc }: { findoc: string }) {
   const [open, setOpen] = useState(false);
@@ -26,44 +23,12 @@ export function OfferItemsToggle({ findoc }: { findoc: string }) {
 }
 
 export function TimelineOfferItems({ findoc, open }: { findoc: string; open: boolean }) {
-  const [items, setItems] = useState<TimelineSearchLineItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { row, error, busy } = useEmporikoDetail(findoc, open);
+  const items = row?.items ?? null;
 
   useEffect(() => {
     if (error) appToast.error(`${el.timeline.itemsLoadError}: ${error}`);
   }, [error]);
-
-  useEffect(() => {
-    if (!open) return;
-    if (items !== null) return;
-    let cancelled = false;
-    setBusy(true);
-    setError(null);
-    (async () => {
-      try {
-        const res = await fetch(`/api/timeline/search?unit=emporiko&findoc=${encodeURIComponent(findoc)}`, { cache: "no-store" });
-        const json = (await res.json()) as DetailResult & { error?: string };
-        if (cancelled) return;
-        if (!res.ok || !("row" in json)) {
-          setError(("error" in json ? json.error : undefined) ?? `HTTP ${res.status}`);
-          setItems([]);
-        } else {
-          setItems(json.row.items ?? []);
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setError(String(e));
-          setItems([]);
-        }
-      } finally {
-        if (!cancelled) setBusy(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, findoc, items]);
 
   if (!open) return null;
 
@@ -87,30 +52,7 @@ export function TimelineOfferItems({ findoc, open }: { findoc: string; open: boo
   return (
     <div className="mt-3">
       <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">{ts.items}</p>
-      <div className="overflow-x-auto rounded-xl border border-[var(--line)] bg-slate-50/50">
-        <table className="table text-xs">
-          <thead>
-            <tr>
-              <th>{ts.itemCode}</th>
-              <th>{ts.itemName}</th>
-              <th className="text-right">{ts.qty}</th>
-              <th className="text-right">{ts.price}</th>
-              <th className="text-right">{ts.lineval}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((it) => (
-              <tr key={it.linenum}>
-                <td className="font-mono">{it.itemCode}</td>
-                <td className="min-w-[8rem]">{it.itemName}</td>
-                <td className="text-right tabular-nums">{fmtNum(it.qty)}</td>
-                <td className="text-right tabular-nums">{fmtEur(it.price, true)}</td>
-                <td className="text-right tabular-nums">{fmtEur(it.lineval, true)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <EmporikoLineItemsTable items={items} />
     </div>
   );
 }

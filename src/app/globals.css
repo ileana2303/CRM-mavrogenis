@@ -16,6 +16,8 @@
   --color-warn-500: #e0a100;
   --color-ok-500: #2e9e5b;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  /* 7xl = 80rem (1280px); one step wider for wide lists (e.g. customer offers) */
+  --container-8xl: 88rem;
 }
 
 :root {
@@ -155,6 +157,10 @@ body {
   }
   .table td {
     @apply px-3 py-2.5 border-b border-[var(--line)] align-top;
+  }
+  /* Customer offers (+ new/edit): widest app container (max-w-8xl) */
+  main:has([data-page="customer-offers"]) {
+    max-width: var(--container-8xl);
   }
   .badge {
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;

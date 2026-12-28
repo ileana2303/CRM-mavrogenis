@@ -5,6 +5,7 @@ import { el } from "@/lib/i18n/el";
 import { useLogoutMutation } from "@/hooks/mutations/auth";
 import { ChangePasswordModal } from "./change-password-modal";
 import { Icon } from "./icons";
+import { clearAllOfferDrafts } from "@/lib/offer-clipboard";
 
 function initials(name: string) {
   return name
@@ -86,6 +87,7 @@ export function UserMenu({ name, role, compact = false }: { name: string; role: 
             disabled={logout.isPending}
             onClick={() => {
               setOpen(false);
+              clearAllOfferDrafts();
               logout.mutate({});
             }}
             className="w-full flex items-center gap-3 min-h-11 px-3 rounded-xl text-left font-medium text-danger-500 hover:bg-red-50"

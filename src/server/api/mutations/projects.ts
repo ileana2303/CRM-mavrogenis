@@ -210,19 +210,8 @@ export async function setProjectStateAction(body: Record<string, unknown>) {
 }
 
 export async function calculateOffer(session: Session, body: Record<string, unknown>) {
-  const parsed = offerLinesSchema.safeParse(body.lines);
-  if (!parsed.success) return jsonErr("Ελέγξτε τις γραμμές: ποσότητα > 0, τιμή ≥ 0, έκπτωση 0–100%, αξία ≥ 0.");
-  if (parsed.data.length === 0) return jsonOk({ lines: [], net: 0, vat: 0, total: 0 });
-  try {
-    return jsonOk(
-      await calculateOfferForProject(
-        { doctorId: String(body.doctorId), projectId: String(body.projectId), comments: "", lines: parsed.data },
-        session,
-      ),
-    );
-  } catch (e) {
-    return jsonErr(e instanceof Error ? e.message : String(e));
-  }
+  const { calculateOfferDraft } = await import("@/server/api/mutations/offers");
+  return calculateOfferDraft(session, body);
 }
 
 export async function createProjectOffer(session: Session, body: Record<string, unknown>) {

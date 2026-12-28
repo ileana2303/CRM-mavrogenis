@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import { el } from "@/lib/i18n/el";
 import { athensDatePlus, groupByAthensDay, TZ } from "@/lib/athens";
@@ -27,7 +35,10 @@ import { Modal } from "./modal";
 import { TimelineSearchDetailModal } from "./timeline-search-detail-modal";
 import { fetchTimelineSearchPage } from "@/lib/api/timeline-search";
 
-const IMAGE_ICON: Record<string, { bubble: string; icon: (p: { size?: number }) => ReactNode }> = {
+const IMAGE_ICON: Record<
+  string,
+  { bubble: string; icon: (p: { size?: number }) => ReactNode }
+> = {
   "1": { bubble: "bg-violet-100 text-violet-700", icon: Icon.inbox },
   "2": { bubble: "bg-brand-100 text-brand-700", icon: Icon.file },
   "3": { bubble: "bg-amber-100 text-amber-700", icon: Icon.trending },
@@ -37,7 +48,13 @@ const IMAGE_ICON: Record<string, { bubble: string; icon: (p: { size?: number }) 
 
 const CRM_ICON = { bubble: "bg-sky-100 text-sky-700", icon: Icon.calendar };
 
-const dayFmt = new Intl.DateTimeFormat("el-GR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const dayFmt = new Intl.DateTimeFormat("el-GR", {
+  timeZone: TZ,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
 function dayLabel(day: string, sample: string): string {
   if (day === athensDatePlus(0)) return el.timeline.today;
@@ -57,7 +74,11 @@ function RemarksPreview({ text }: { text: string }) {
     <p className="mt-1 text-xs text-[var(--muted)] whitespace-pre-line">
       {short ? `${text.slice(0, 160)}… ` : text}
       {short && (
-        <button type="button" className="font-semibold text-brand-700 underline" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          className="font-semibold text-brand-700 underline"
+          onClick={() => setOpen(true)}
+        >
           {el.timelineSearch.more}
         </button>
       )}
@@ -93,14 +114,20 @@ function TimelineSearchResults({
   }, [hasMore, onLoadMore]);
 
   if (days.length === 0) {
-    return <p className="text-sm text-center text-[var(--muted)] py-8">{el.timelineSearch.empty}</p>;
+    return (
+      <p className="text-sm text-center text-[var(--muted)] py-8">
+        {el.timelineSearch.empty}
+      </p>
+    );
   }
 
   return (
     <div className="flex flex-col gap-4">
       {days.map(({ day, items }) => (
         <div key={day}>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">{dayLabel(day, items[0].at)}</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+            {dayLabel(day, items[0].at)}
+          </h3>
           <ul className="flex flex-col gap-2">
             {items.map((hit) => {
               const ic = rowIcon(hit);
@@ -111,18 +138,34 @@ function TimelineSearchResults({
                     onClick={() => onSelect(hit)}
                     className="w-full text-left rounded-xl border border-[var(--line)] bg-white px-3 py-2.5 hover:bg-brand-50/50 flex gap-3 items-start"
                   >
-                    <span className={`grid shrink-0 size-10 place-items-center rounded-full ${ic.bubble}`}>{ic.icon({ size: 18 })}</span>
+                    <span
+                      className={`grid shrink-0 size-10 place-items-center rounded-full ${ic.bubble}`}
+                    >
+                      {ic.icon({ size: 18 })}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <span className="font-semibold truncate">{hit.trdrName ?? hit.trdrCode ?? hit.trdr}</span>
-                        <span className="text-xs text-[var(--muted)] tabular-nums">{fmtTime(hit.at)}</span>
+                        <span className="font-semibold truncate">
+                          {hit.trdrName ?? hit.trdrCode ?? hit.trdr}
+                        </span>
+                        <span className="text-xs text-[var(--muted)] tabular-nums">
+                          {fmtTime(hit.at)}
+                        </span>
                       </span>
                       <span className="block text-sm text-brand-800">
-                        {[hit.category ?? hit.typeName, hit.code].filter(Boolean).join(" · ")}
+                        {[hit.category ?? hit.typeName, hit.code]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
-                      {hit.prjcName && <span className="block text-xs text-[var(--muted)] truncate">{hit.prjcName}</span>}
+                      {hit.prjcName && (
+                        <span className="block text-xs text-[var(--muted)] truncate">
+                          {hit.prjcName}
+                        </span>
+                      )}
                       {hit.docTotal !== undefined && (
-                        <span className="block text-sm font-semibold tabular-nums text-slate-800">{fmtEur(hit.docTotal, true)}</span>
+                        <span className="block text-sm font-semibold tabular-nums text-slate-800">
+                          {fmtEur(hit.docTotal, true)}
+                        </span>
                       )}
                       {hit.remarks && <RemarksPreview text={hit.remarks} />}
                     </span>
@@ -135,7 +178,12 @@ function TimelineSearchResults({
       ))}
       {hasMore && (
         <div id="timeline-search-sentinel" className="flex justify-center py-2">
-          <button type="button" className="btn-secondary text-sm" disabled={loadingMore} onClick={onLoadMore}>
+          <button
+            type="button"
+            className="btn-secondary text-sm"
+            disabled={loadingMore}
+            onClick={onLoadMore}
+          >
             {loadingMore ? el.app.loading : el.timelineSearch.loadMore}
           </button>
         </div>
@@ -144,20 +192,35 @@ function TimelineSearchResults({
   );
 }
 
-function resolveDetailHit(rows: TimelineSearchHit[], detailKey: string | null): TimelineSearchHit | null {
+function resolveDetailHit(
+  rows: TimelineSearchHit[],
+  detailKey: string | null,
+): TimelineSearchHit | null {
   if (!detailKey || rows.length === 0) return null;
   return rows.find((r) => hitKey(r) === detailKey) ?? null;
 }
 
-export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; filterTo: string }) {
+export function TimelineSearch({
+  filterFrom,
+  filterTo,
+}: {
+  filterFrom: string;
+  filterTo: string;
+}) {
   const searchParams = useSearchParams();
-  const filterFallback = useMemo(() => ({ dateFrom: filterFrom, dateTo: filterTo }), [filterFrom, filterTo]);
+  const filterFallback = useMemo(
+    () => ({ dateFrom: filterFrom, dateTo: filterTo }),
+    [filterFrom, filterTo],
+  );
   const dates = useMemo(
     () => dashboardFilterDates(searchParams, filterFallback),
     [searchParams, filterFallback],
   );
   const { dateFrom, dateTo } = dates;
-  const boot = useMemo(() => readInitialTimelineSearchBootstrap(filterFallback), [filterFallback]);
+  const boot = useMemo(
+    () => readInitialTimelineSearchBootstrap(filterFallback),
+    [filterFallback],
+  );
   const bootSnap = boot.snap;
 
   const [q1, setQ1] = useState(bootSnap?.q1 ?? "");
@@ -176,9 +239,13 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
   const seq = useRef(0);
   /** skip one fetch when rows were restored from session for the same filters */
   const restoredFetch = useRef<string | null>(
-    bootSnap && bootSnap.rows.length > 0 ? `${bootSnap.q1.trim()}|${bootSnap.q2.trim()}|${dateFrom}|${dateTo}` : null,
+    bootSnap && bootSnap.rows.length > 0
+      ? `${bootSnap.q1.trim()}|${bootSnap.q2.trim()}|${dateFrom}|${dateTo}`
+      : null,
   );
-  const pendingListScroll = useRef<number | null>(bootSnap && bootSnap.listScroll > 0 ? bootSnap.listScroll : null);
+  const pendingListScroll = useRef<number | null>(
+    bootSnap && bootSnap.listScroll > 0 ? bootSnap.listScroll : null,
+  );
   const urlSyncReady = useRef(!!bootSnap);
   const skipInitialRestore = useRef(!!bootSnap);
   const appliedUrlSig = useRef<string | null>(null);
@@ -192,25 +259,29 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
   const active = filters.q1.length >= 2 || filters.q2.length >= 2;
 
   const searchSig = useCallback(
-    (q1v: string, q2v: string) => `${q1v.trim()}|${q2v.trim()}|${dateFrom}|${dateTo}`,
+    (q1v: string, q2v: string) =>
+      `${q1v.trim()}|${q2v.trim()}|${dateFrom}|${dateTo}`,
     [dateFrom, dateTo],
   );
 
-  const applyRestore = useCallback((snap: TimelineSearchSnapshot) => {
-    const sig = searchSig(snap.q1, snap.q2);
-    setQ1(snap.q1);
-    setQ2(snap.q2);
-    if (snap.rows.length > 0) {
-      restoredFetch.current = sig;
-      setRows(snap.rows);
-      setPage(snap.page);
-      setTotalCount(snap.totalCount);
-      setSearched(snap.searched);
-    }
-    setListOpen(!!snap.listOpen);
-    if (snap.listScroll > 0) pendingListScroll.current = snap.listScroll;
-    setDetailHit(resolveDetailHit(snap.rows, snap.detailKey));
-  }, [searchSig]);
+  const applyRestore = useCallback(
+    (snap: TimelineSearchSnapshot) => {
+      const sig = searchSig(snap.q1, snap.q2);
+      setQ1(snap.q1);
+      setQ2(snap.q2);
+      if (snap.rows.length > 0) {
+        restoredFetch.current = sig;
+        setRows(snap.rows);
+        setPage(snap.page);
+        setTotalCount(snap.totalCount);
+        setSearched(snap.searched);
+      }
+      setListOpen(!!snap.listOpen);
+      if (snap.listScroll > 0) pendingListScroll.current = snap.listScroll;
+      setDetailHit(resolveDetailHit(snap.rows, snap.detailKey));
+    },
+    [searchSig],
+  );
 
   useEffect(() => {
     if (skipInitialRestore.current) {
@@ -226,13 +297,18 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
     }
     if (appliedUrlSig.current === urlRestoreSig) return;
     appliedUrlSig.current = urlRestoreSig;
-    const snap = loadTimelineSearchRestore(timelineSearchFromSearchParams(searchParams), filterFallback);
+    const snap = loadTimelineSearchRestore(
+      timelineSearchFromSearchParams(searchParams),
+      filterFallback,
+    );
     if (snap) applyRestore(snap);
     urlSyncReady.current = true;
   }, [urlRestoreSig, searchParams, applyRestore, filterFallback]);
 
   const buildSnapshot = useCallback(
-    (opts?: Partial<Pick<TimelineSearchSnapshot, "listScroll">>): TimelineSearchSnapshot => ({
+    (
+      opts?: Partial<Pick<TimelineSearchSnapshot, "listScroll">>,
+    ): TimelineSearchSnapshot => ({
       q1,
       q2,
       dateFrom,
@@ -245,7 +321,18 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
       detailKey: detailHit ? hitKey(detailHit) : null,
       listScroll: opts?.listScroll ?? readListScrollTop(),
     }),
-    [q1, q2, dateFrom, dateTo, rows, page, totalCount, searched, listOpen, detailHit],
+    [
+      q1,
+      q2,
+      dateFrom,
+      dateTo,
+      rows,
+      page,
+      totalCount,
+      searched,
+      listOpen,
+      detailHit,
+    ],
   );
 
   useEffect(() => {
@@ -345,7 +432,8 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
         setTotalCount(json.totalCount);
         setPage(json.page);
       } catch (e) {
-        if ((e as Error).name !== "AbortError" && mine === seq.current) setError(String(e));
+        if ((e as Error).name !== "AbortError" && mine === seq.current)
+          setError(String(e));
       } finally {
         if (mine === seq.current) {
           setBusy(false);
@@ -391,9 +479,15 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
   const showResultsBar = active && (busy || error || searched);
 
   return (
-    <section className="card p-4 flex flex-col gap-3" aria-labelledby="timeline-search-heading">
+    <section
+      className="card p-4 flex flex-col gap-2"
+      aria-labelledby="timeline-search-heading"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="timeline-search-heading" className="text-sm font-semibold uppercase tracking-wide text-[var(--muted)] min-w-0">
+        <h2
+          id="timeline-search-heading"
+          className="text-sm font-semibold uppercase tracking-wide text-[var(--muted)] min-w-0"
+        >
           {el.timelineSearch.title}
         </h2>
         {showResultsBar && !busy && totalCount > 0 && (
@@ -403,7 +497,9 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
             onClick={() => setListOpen(true)}
           >
             <span>{el.timelineSearch.viewResults}</span>
-            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold tabular-nums">{totalCount}</span>
+            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold tabular-nums">
+              {totalCount}
+            </span>
           </button>
         )}
       </div>
@@ -412,7 +508,10 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
         <label className="block">
           <span className="label">{el.timelineSearch.q1Label}</span>
           <div className="relative">
-            <Icon.search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+            <Icon.search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
+            />
             <input
               value={q1}
               onChange={(e) => setQ1(e.target.value)}
@@ -422,7 +521,10 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
               autoComplete="off"
             />
             {busy && q1 && (
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" aria-hidden />
+              <span
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin"
+                aria-hidden
+              />
             )}
             {!busy && q1 && <InputClearButton onClick={() => setQ1("")} />}
           </div>
@@ -430,7 +532,10 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
         <label className="block">
           <span className="label">{el.timelineSearch.q2Label}</span>
           <div className="relative">
-            <Icon.search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+            <Icon.search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
+            />
             <input
               value={q2}
               onChange={(e) => setQ2(e.target.value)}
@@ -440,7 +545,10 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
               autoComplete="off"
             />
             {busy && q2 && (
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" aria-hidden />
+              <span
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin"
+                aria-hidden
+              />
             )}
             {!busy && q2 && <InputClearButton onClick={() => setQ2("")} />}
           </div>
@@ -448,8 +556,12 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
       </div>
 
       {showResultsBar && !busy && (error || searched) && (
-        <div className="flex flex-col gap-3 border-t border-[var(--line)] pt-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
-          {!error && totalCount === 0 && <span className="text-[var(--muted)]">{el.timelineSearch.empty}</span>}
+        <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+          {!error && totalCount === 0 && (
+            <span className="text-[var(--muted)]">
+              {el.timelineSearch.empty}
+            </span>
+          )}
           {!error && totalCount > 0 && (
             <button
               type="button"
@@ -457,7 +569,9 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
               onClick={() => setListOpen(true)}
             >
               <span>{el.timelineSearch.viewResultsShort}</span>
-              <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold tabular-nums">{totalCount}</span>
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold tabular-nums">
+                {totalCount}
+              </span>
             </button>
           )}
         </div>
@@ -466,18 +580,37 @@ export function TimelineSearch({ filterFrom, filterTo }: { filterFrom: string; f
       {error && (
         <div className="rounded-xl border px-3 py-2 text-sm bg-red-50 text-red-800 border-red-200">
           <span className="font-semibold">{el.app.error}</span>
-          <pre className="mt-1 whitespace-pre-wrap text-xs font-mono">{error}</pre>
+          <pre className="mt-1 whitespace-pre-wrap text-xs font-mono">
+            {error}
+          </pre>
         </div>
       )}
 
-      <Modal open={listOpen} onClose={() => setListOpen(false)} title={el.timelineSearch.resultsTitle} width="44rem">
-        <div id={timelineSearchListScrollId} className="overflow-y-auto px-5 pb-6 pt-1 max-h-[min(75dvh,720px)]">
+      <Modal
+        open={listOpen}
+        onClose={() => setListOpen(false)}
+        title={el.timelineSearch.resultsTitle}
+        width="44rem"
+      >
+        <div
+          id={timelineSearchListScrollId}
+          className="overflow-y-auto px-5 pb-6 pt-1 max-h-[min(75dvh,720px)]"
+        >
           {busy && rows.length === 0 ? (
-            <p className="text-sm text-center text-[var(--muted)] py-8" aria-busy>
+            <p
+              className="text-sm text-center text-[var(--muted)] py-8"
+              aria-busy
+            >
               {el.app.loading}
             </p>
           ) : (
-            <TimelineSearchResults days={days} hasMore={hasMore} loadingMore={loadingMore} onSelect={setDetailHit} onLoadMore={loadMore} />
+            <TimelineSearchResults
+              days={days}
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              onSelect={setDetailHit}
+              onLoadMore={loadMore}
+            />
           )}
         </div>
       </Modal>
